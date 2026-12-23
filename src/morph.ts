@@ -9,22 +9,24 @@ import { form } from './formen';
 const wurzel = document.documentElement;
 const szenen = [...document.querySelectorAll<HTMLElement>('.szene')].map((el) => {
   const seite = el.querySelector<HTMLElement>('.einstieg, .projekt')!;
-  return { el, halt: el.querySelector<HTMLElement>('.halt')!, seite, leiste: seite.querySelector<HTMLElement>('.leiste')!, form: form(seite.id), oben: 0, p: 1 };
+  return { el, halt: el.querySelector<HTMLElement>('.halt')!, seite, leiste: seite.querySelector<HTMLElement>('.leiste')!, form: form(seite.id), oben: 0, lang: 0, p: 1 };
 });
 const naht = document.querySelector<HTMLCanvasElement>('#naht')!;
 const g = naht.getContext('2d')!;
 let hoch = 0; // eine Bildschirmhöhe, ohne die Leiste des Browsers auf dem Handy
 let weg = 0; // so weit scrollt man für eine Verwandlung
 let aktiv = -1;
-let springt = false;
+let vorher = scrollY; // letzte Scrollstelle
+let sprung: ViewTransition | undefined;
+let breit = 0;
 
 const morpht = () => wurzel.classList.contains('morph');
 
 function male(k: number, p: number) {
   // Verschwindet sie mitten im Sprung, bricht der Browser ihn ab.
-  naht.hidden = !springt && (p <= 0 || p >= 1 || !szenen[k].form.rand);
+  naht.hidden = !sprung && (p <= 0 || p >= 1 || !szenen[k].form.rand);
   if (naht.hidden) return;
-  const w = innerWidth;
+  const w = breit;
   const d = Math.min(1.5, devicePixelRatio);
   if (naht.width !== Math.round(w * d) || naht.height !== Math.round(hoch * d)) {
     naht.width = Math.round(w * d);
@@ -39,7 +41,7 @@ function male(k: number, p: number) {
 
 /** Der Ausschnitt als CSS-Wert. Ein leerer Pfad wäre ungültig und würde alles zeigen. */
 function schnitt(k: number, p: number) {
-  const pfad = p > 0 && p < 1 ? szenen[k].form.pfad(p, innerWidth, hoch) : '';
+  const pfad = p > 0 && p < 1 ? szenen[k].form.pfad(p, breit, hoch) : '';
   return p >= 1 ? 'inset(0)' : pfad ? `path("${pfad}")` : 'inset(0 0 100%)';
 }
 
@@ -69,22 +71,38 @@ function lage() {
     s.p = p;
     s.seite.style.clipPath = schnitt(k, p);
   });
-  if (!springt) male(offen, offen ? szenen[offen].p : 0);
+  if (!sprung) male(offen, offen ? szenen[offen].p : 0);
   setzeAktiv(vorn);
 }
 
-function miss() {
+/** Die Höhe ohne Leiste des Browsers. `innerHeight` schwankt auf dem Handy beim Scrollen. */
+function bildhoehe() {
   const zu = naht.hidden;
   naht.hidden = false;
-  hoch = naht.offsetHeight;
+  const h = naht.offsetHeight;
   naht.hidden = zu;
+  return h;
+}
+
+function miss(umgebaut = false) {
+  const h = bildhoehe();
+  const w = wurzel.clientWidth;
+  // Beim Drehen und Ziehen ändern sich alle Stellen. Wer gerade liest, soll im selben Projekt bleiben.
+  const halte = hoch > 0 && (umgebaut || h !== hoch || w !== breit);
+  const k = Math.max(0, aktiv);
+  const teil = halte && k && szenen[k].lang ? Math.max(0, Math.min(1, (vorher - ziel(k)) / szenen[k].lang)) : 0;
+  hoch = h;
+  breit = w;
   weg = hoch * 0.9;
+  if (umgebaut) wurzel.classList.toggle('morph');
   // Hohe Abschnitte bleiben erst stehen, wenn ihr Ende zu sehen ist.
   for (const z of szenen) z.halt.style.setProperty('--halt', `${z.halt.offsetHeight}px`);
   for (const z of szenen) {
     z.oben = z.el.offsetTop;
+    z.lang = Math.max(0, z.seite.offsetHeight - hoch);
     z.p = -1;
   }
+  if (halte) scrollTo({ top: k ? ziel(k) + teil * szenen[k].lang : morpht() ? Math.min(scrollY, szenen[1].oben) : scrollY, behavior: 'instant' });
   lage();
 }
 
@@ -97,7 +115,7 @@ function springe(k: number, sofort = false) {
     lage();
   };
   if (sofort || k === aktiv || !morpht() || !document.startViewTransition) return hin();
-  springt = true;
+  sprung?.skipTransition();
   const dauer = 1000;
   const schritt = (p: number) => {
     wurzel.style.setProperty('--schnitt', schnitt(k, p));
@@ -108,10 +126,11 @@ function springe(k: number, sofort = false) {
     hin();
     schritt(0.001);
   });
+  sprung = v;
   v.ready.then(() => {
     const start = performance.now();
     const bild = () => {
-      if (!springt) return;
+      if (sprung !== v) return;
       const t = Math.min(1, (performance.now() - start) / dauer);
       schritt(t);
       if (t < 1) requestAnimationFrame(bild);
@@ -119,25 +138,28 @@ function springe(k: number, sofort = false) {
     bild();
   }, () => {});
   v.finished.finally(() => {
-    springt = false;
+    if (sprung !== v) return; // Ein neuer Sprung läuft schon.
+    sprung = undefined;
     wurzel.classList.remove('sprung');
     lage();
   });
 }
 
 function schalte() {
-  const an = !steht() && innerHeight >= 520 && CSS.supports('height', '1lvh');
-  if (an === morpht() && hoch) return miss();
-  const k = Math.max(0, aktiv);
-  wurzel.classList.toggle('morph', an);
+  const an = !steht() && bildhoehe() >= 520 && CSS.supports('height', '1lvh');
+  if (an === morpht()) return miss();
   if (!an) for (const s of szenen) s.seite.style.clipPath = '';
   naht.hidden = true;
-  miss();
-  springe(k, true);
+  miss(true);
 }
 
 const nummer = (hash: string) => szenen.findIndex((s) => `#${s.seite.id}` === hash);
 document.addEventListener('click', (e) => {
+  if (sprung && e.target === wurzel) {
+    // Während des Sprungs trifft der Klick nur das Standbild. Also Sprung beenden und dort klicken, wo er hinsollte.
+    sprung.finished.finally(() => (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('a')?.click());
+    return sprung.skipTransition();
+  }
   const a = (e.target as Element).closest<HTMLAnchorElement>('a');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.origin !== location.origin || a.pathname !== location.pathname) return;
   const k = a.hash ? nummer(a.hash) : 0;
@@ -150,9 +172,14 @@ document.addEventListener('click', (e) => {
 addEventListener('hashchange', () => springe(Math.max(0, nummer(location.hash)), true));
 
 // Wer mit der Tastatur in einen verdeckten Abschnitt kommt, soll ihn auch sehen.
+// Kommt man aus einem anderen Tab zurück, meldet der Browser den alten Fokus noch einmal. Das ist kein Weg dorthin.
+let verlassen: Element | null = null;
+addEventListener('blur', () => (verlassen = document.activeElement));
+addEventListener('focus', () => setTimeout(() => (verlassen = null)));
 document.addEventListener('focusin', (e) => {
-  if (!morpht() || springt) return;
+  if (!morpht() || sprung) return;
   const el = e.target as HTMLElement;
+  if (el === verlassen) return;
   const k = szenen.findIndex((s) => s.seite.contains(el));
   const naechste = szenen[k + 1];
   if (k < 0) return;
@@ -164,7 +191,6 @@ document.addEventListener('focusin', (e) => {
 });
 
 // Halb verwandelt stehen bleiben sieht unfertig aus: In der Richtung, in die man gescrollt hat, geht es zu Ende.
-let vorher = 0;
 let runter = true;
 addEventListener('scroll', () => {
   if (scrollY !== vorher) runter = scrollY > vorher;
@@ -172,7 +198,7 @@ addEventListener('scroll', () => {
   lage();
 }, { passive: true });
 document.addEventListener('scrollend', () => {
-  if (!morpht() || springt) return;
+  if (!morpht() || sprung) return;
   const k = szenen.findIndex((s, i) => i && s.p > 0 && s.p < 1);
   if (k < 0) return;
   const { p, oben } = szenen[k];
@@ -180,7 +206,10 @@ document.addEventListener('scrollend', () => {
 });
 
 addEventListener('resize', schalte);
-new ResizeObserver(() => miss()).observe(document.querySelector('main')!);
+const waechter = new ResizeObserver(() => miss());
+for (const s of szenen) waechter.observe(s.halt);
 beiWechsel(schalte);
 schalte();
-if (location.hash) addEventListener('load', () => requestAnimationFrame(() => springe(Math.max(0, nummer(location.hash)), true)));
+// Beim Neuladen und Zurückgehen stellt der Browser die Stelle selbst wieder her.
+const art = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+if (location.hash && (art ?? 'navigate') === 'navigate') addEventListener('load', () => requestAnimationFrame(() => springe(Math.max(0, nummer(location.hash)), true)));

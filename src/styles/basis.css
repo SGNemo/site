@@ -65,9 +65,12 @@ h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.05; letter-spacing:
 .morph .szene::after { content: ''; display: block; height: var(--weg); }
 .morph main .szene { margin-top: calc(-100lvh - var(--weg)); }
 .morph main .szene:last-child::after { content: none; }
+@media print { .morph main .projekt { clip-path: none !important; } .morph main .szene { margin-top: 0; } .morph :is(main .projekt, .halt) { position: static; } .morph .leiste { display: none; } }
 .morph footer { position: relative; z-index: 1; background: #fff; }
 
 /* Sprung über die Leiste: dieselben Formen, geschnitten wird das Bild der ganzen Seite. */
+/* Auch während des Sprungs darf man schon weiterklicken. */
+.sprung::view-transition { pointer-events: none; }
 .sprung #naht { view-transition-name: naht; }
 .sprung::view-transition-group(*), .sprung::view-transition-old(*), .sprung::view-transition-new(*) { animation: none; mix-blend-mode: normal; }
 .sprung::view-transition-old(naht) { display: none; }

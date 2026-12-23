@@ -13,7 +13,7 @@ const abschnitte = projekte.map((p) => {
 <Seite titel="Alles, was ich baue" beschreibung="Apps und Spiele von SGNemo: der Planer Nemo, das Idle-Spiel Krümelbruch und was als Nächstes kommt.">
   <div class="szene"><div class="halt"><Einstieg /></div></div>
   <main>{abschnitte.map((Projekt) => <Projekt />)}</main>
-  <canvas id="naht" aria-hidden="true"></canvas>
+  <canvas id="naht" hidden aria-hidden="true"></canvas>
 </Seite>
 <script>
   import '../morph';
