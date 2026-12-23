@@ -9,6 +9,8 @@ body { margin: 0; overflow-x: clip; background: #fff; color: #111; font: 1.0625r
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+/* Nur für Vorleser */
+.vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :root { --hoehe: 3.5rem; }
 
 .einstieg, .projekt { position: relative; isolation: isolate; clip-path: inset(0); min-height: 100vh; min-height: 100svh; }
@@ -25,7 +27,8 @@ a { color: inherit; }
 .bald { margin-bottom: 0.5rem; }
 .knoepfe { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
 .knopf { display: inline-flex; align-items: center; min-height: 3.25rem; padding: 0.5rem 1.375rem; border: 1px solid; text-decoration: none; }
-.knopf.haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+button.knopf { background: none; color: inherit; font: inherit; cursor: pointer; }
+button.knopf.haupt, .knopf.haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
 
 .einstieg { display: flex; flex-direction: column; padding-top: var(--hoehe); }
 h1 { padding: clamp(2.25rem, 7vh, 5rem) max(3vw, 1.25rem) 1.5rem; font-size: clamp(2.125rem, 5vw, 4rem); line-height: 1; letter-spacing: -0.03em; font-weight: 600; }

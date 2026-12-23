@@ -8,8 +8,10 @@ Eine Seite für alle Projekte. Jedes Projekt ist ein Abschnitt, der aussieht wie
 
 Leiste und Einstieg entstehen daraus von selbst. Fehlt eines von beiden, schlägt `npm run check` fehl. Die Leiste ist für etwa sechs Projekte gedacht, danach wird es auf dem Handy eng.
 
+Bewegt sich etwas von selbst, läuft es über `src/bewegung.ts`, und der Abschnitt bekommt den Schalter `<Bewegung />`.
+
 ## Teaser und voller Abschnitt
-Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `neben`, Inhalt darunter). Das Aussehen bleibt.
+Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `zusatz`, `neben`, Inhalt darunter). Das Aussehen bleibt.
 
 ## Befehle
 `npm install`, dann `npm run dev` (Vorschau), `npm run check` (Typen und Tests), `npm run build` (nach `dist/`).
