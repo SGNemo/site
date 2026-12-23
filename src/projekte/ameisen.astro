@@ -1,13 +1,181 @@
 ---
-// Erdfarben: Sand aus AntsEverywhere (Rohdaten/Texturen)
+// Sand: Bodentextur aus dem Projekt AntsEverywhere. Gänge und Ameisen sind gezeichnet.
 import '@fontsource/spectral/latin-500.css';
+import '@fontsource/spectral/latin-500-italic.css';
 import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
+import sand from '../assets/ameisen/sand.jpg';
 ---
-<Abschnitt id="ameisen" />
+<Abschnitt id="ameisen">
+  <Fragment slot="bild">
+    <canvas data-sand={sand.src} aria-hidden="true"></canvas>
+    <Bewegung />
+  </Fragment>
+</Abschnitt>
+<script>
+  import { buehne } from '../bewegung';
+
+  type Gang = [number, number, number, number, number, number, number, number]; // Bézierkurve
+  const canvas = document.querySelector<HTMLCanvasElement>('#ameisen canvas')!;
+  const sand = new Image();
+  sand.src = canvas.dataset.sand!;
+
+  const zufall = (n: number) => {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  let bau: HTMLCanvasElement | undefined; // Sand, Gänge und Brut, einmal je Größe gemalt
+  let gaenge: Gang[] = [];
+
+  function grabe(w: number, h: number, dichte: number) {
+    const c = document.createElement('canvas');
+    c.width = w * dichte;
+    c.height = h * dichte;
+    const g = c.getContext('2d')!;
+    g.scale(dichte, dichte);
+    const muster = g.createPattern(sand, 'repeat')!;
+    muster.setTransform(new DOMMatrix().scale(0.5));
+    g.fillStyle = muster;
+    g.fillRect(0, 0, w, h);
+    const tiefe = g.createLinearGradient(0, 0, 0, h);
+    tiefe.addColorStop(0, 'rgba(125,80,40,.28)');
+    tiefe.addColorStop(1, 'rgba(38,20,8,.72)');
+    g.fillStyle = tiefe;
+    g.fillRect(0, 0, w, h);
+
+    // Die große Kammer liegt hinter dem Text, darum folgt sie seinem Platz im Raster.
+    const schmal = w <= 700;
+    const cx = schmal ? w * 0.5 : Math.max(0, (w - 1240) / 2) + w * 0.05 + 230;
+    const cy = h * 0.52;
+    gaenge = schmal
+      ? [
+          [w * 0.8, -10, w * 0.86, h * 0.12, w * 0.62, h * 0.2, w * 0.55, h * 0.35],
+          [w * 0.5, h * 0.68, w * 0.3, h * 0.75, w * 0.72, h * 0.74, w * 0.7, h * 0.84],
+        ]
+      : [
+          [w * 0.7, -10, w * 0.73, h * 0.2, w * 0.6, h * 0.2, w * 0.63, h * 0.42],
+          [w * 0.63, h * 0.42, w * 0.55, h * 0.55, w * 0.5, h * 0.4, cx + 250, cy],
+          [w * 0.63, h * 0.42, w * 0.68, h * 0.6, w * 0.8, h * 0.5, w * 0.84, h * 0.66],
+          [w * 0.84, h * 0.66, w * 0.8, h * 0.85, w * 0.62, h * 0.72, w * 0.58, h * 0.84],
+        ];
+    const kammern = schmal
+      ? [[cx, cy, w * 0.58, h * 0.22], [w * 0.7, h * 0.84, 84, 34]]
+      : [[cx, cy, 300, h * 0.28], [w * 0.84, h * 0.66, 110, 56], [w * 0.58, h * 0.85, 120, 48]];
+    const hohl = (farbe: string, breite: number, versatz: number) => {
+      g.save();
+      g.translate(0, versatz);
+      g.lineCap = 'round';
+      g.lineWidth = breite;
+      g.strokeStyle = g.fillStyle = farbe;
+      for (const q of gaenge) {
+        g.beginPath();
+        g.moveTo(q[0], q[1]);
+        g.bezierCurveTo(q[2], q[3], q[4], q[5], q[6], q[7]);
+        g.stroke();
+      }
+      kammern.forEach(([x, y, a, b], s) => {
+        g.beginPath();
+        for (let k = 0; k <= 60; k++) {
+          const u = (k / 60) * 2 * Math.PI;
+          const r = (1 + 0.05 * Math.sin(u * 3 + s + 1) + 0.03 * Math.sin(u * 7 + s + 1)) * (1 + (breite - 32) / 1600);
+          g.lineTo(x + Math.cos(u) * a * r, y + Math.sin(u) * b * r);
+        }
+        g.fill();
+      });
+      g.restore();
+    };
+    hohl('rgba(20,10,4,.5)', 44, 0);
+    hohl('#3d2716', 32, 3);
+    const [bx, by] = kammern[1];
+    g.fillStyle = '#e9d8b8';
+    for (let k = 0; k < 11; k++) {
+      g.beginPath();
+      g.ellipse(bx - 46 + (k % 6) * 17 + zufall(k) * 6, by + 12 + Math.floor(k / 6) * 13, 6, 3.6, zufall(k) * 3, 0, 7);
+      g.fill();
+    }
+    return c;
+  }
+
+  function ameise(g: CanvasRenderingContext2D, x: number, y: number, richtung: number, t: number) {
+    const oval = (...o: [number, number, number, number]) => {
+      g.beginPath();
+      g.ellipse(...o, 0, 0, 7);
+      g.fill();
+    };
+    g.save();
+    g.translate(x, y);
+    g.rotate(richtung);
+    g.scale(1.7, 1.7);
+    g.strokeStyle = g.fillStyle = '#160d07';
+    g.lineWidth = 0.7;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const seite of [-1, 1]) {
+      for (let j = -1; j <= 1; j++) {
+        const schritt = Math.sin(t * 14 + (j + (seite + 1) / 2) * Math.PI) * 1.5;
+        g.moveTo(j * 1.6, 0);
+        g.lineTo(j * 3.6 + schritt / 2, seite * 3.6);
+        g.lineTo(j * 5.6 + schritt, seite * 6.4);
+      }
+      g.moveTo(5, seite * 0.6);
+      g.lineTo(7.4, seite * 2.6);
+      g.lineTo(10, seite * 1.9 + Math.sin(t * 6 + seite) * 0.6);
+    }
+    g.stroke();
+    oval(-6, 0, 4.2, 2.7);
+    oval(-1.6, 0, 0.9, 0.8);
+    oval(0.9, 0, 2.3, 1.35);
+    oval(4.6, 0, 2, 1.8);
+    g.fillStyle = 'rgba(255,225,190,.28)';
+    oval(-6.4, -1, 2, 0.7);
+    g.restore();
+  }
+
+  let zeit = 0;
+  let groesse = '';
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    if (!sand.naturalWidth) return;
+    zeit += dt;
+    if (groesse !== `${canvas.width}x${canvas.height}`) {
+      groesse = `${canvas.width}x${canvas.height}`;
+      bau = grabe(w, h, canvas.width / w);
+    }
+    g.drawImage(bau!, 0, 0, w, h);
+    for (let k = 0; k < (w <= 700 ? 10 : 24); k++) {
+      const q = gaenge[k % gaenge.length];
+      const hin = k % 3 !== 0;
+      const l = (zeit * 0.035 * (1 + zufall(k) * 0.5) + zufall(k + 4)) % 1;
+      const punkt = (v: number, a: 0 | 1) => {
+        const i = 1 - v;
+        return i ** 3 * q[a] + 3 * i * i * v * q[a + 2] + 3 * i * v * v * q[a + 4] + v ** 3 * q[a + 6];
+      };
+      const u = hin ? l : 1 - l;
+      const vor = u + (hin ? 0.01 : -0.01);
+      const x = punkt(u, 0);
+      const y = punkt(u, 1);
+      const richtung = Math.atan2(punkt(vor, 1) - y, punkt(vor, 0) - x);
+      const spur = (zufall(k + 8) - 0.5) * 14;
+      ameise(g, x - Math.sin(richtung) * spur, y + Math.cos(richtung) * spur, richtung, zeit + k);
+    }
+  });
+  sand.addEventListener('load', neu);
+</script>
 <style is:global>
   [data-projekt='ameisen'] {
     --grund: #3d2716; --tinte: #f6ead8; --leiste: #1f130a; --akzent: #7d5836; --auf-akzent: #fff;
     --schrift: 'Spectral', serif;
   }
-  #ameisen, #ameisen h2, .tor[data-projekt='ameisen'] .name { font-weight: 500; }
+  .tor[data-projekt='ameisen'] { background: linear-gradient(rgba(60, 34, 14, 0.35), rgba(30, 16, 6, 0.85) 80%), url(../assets/ameisen/sand.jpg) 0 / 256px; }
+  #ameisen, .tor[data-projekt='ameisen'] .name { font-weight: 500; }
+
+  #ameisen .leiste a { font-size: 1.1875rem; font-style: italic; }
+  #ameisen .leiste a[aria-current] { border-radius: 0 0 50% 50% / 0 0 14px 14px; }
+  #ameisen canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #ameisen .text { max-width: 29rem; }
+  #ameisen h2 { font-size: clamp(2.125rem, 4.4vw, 3.75rem); font-weight: 500; }
+  #ameisen .bald { font-size: 1.25rem; font-style: italic; color: #e6c79c; }
+  #ameisen .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #1f130a; border-color: #7d5836; border-radius: 1.5rem; }
+
+  @media (max-width: 700px) { #ameisen .leiste a { font-size: 0.875rem; } }
 </style>
