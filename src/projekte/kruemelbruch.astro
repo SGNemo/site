@@ -62,7 +62,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
 
   /** Der oberste Block der Spalte bricht. */
   function brich(k: number) {
-    if (k < 0 || k >= spalten || tief[k] >= TIEFSTE) return;
+    if (!(tief[k] < TIEFSTE)) return;
     const r = hoehe(k) + tief[k];
     const b = r === hoehe(k) ? 0 : Math.max(erzBild(k, r), GRAS + schicht(r) * 16);
     if (b >= ERZ[0]) zaehler.textContent = String(++erz);
