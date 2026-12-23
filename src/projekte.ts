@@ -37,7 +37,7 @@ export const projekte: Projekt[] = [
     // Adresse der App nie ändern: Die Daten der Nutzer hängen im Browser an ihr.
     links: [
       { text: 'Im Browser öffnen', href: 'https://app.nemo-adhd-helper.online' },
-      { text: 'Mehr über Nemo', href: 'https://nemo.nemo-adhd-helper.online' },
+      { text: 'Für Windows und Android', href: 'https://nemo.nemo-adhd-helper.online/install' },
     ],
   },
   {
