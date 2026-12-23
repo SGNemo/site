@@ -7,6 +7,7 @@ import Bewegung from '../components/Bewegung.astro';
 <Abschnitt id="nichts-tun">
   <Fragment slot="bild">
     <canvas aria-hidden="true"></canvas>
+    <p class="stand" aria-hidden="true"></p>
     <Bewegung />
   </Fragment>
 </Abschnitt>
@@ -22,7 +23,17 @@ import Bewegung from '../components/Bewegung.astro';
   // Der Kessel kocht hoch, solange niemand etwas tut, und beruhigt sich bei jeder Bewegung.
   let glut = steht() ? 0.6 : 0;
   let ruhe = 0;
-  const gestoert = () => (ruhe = 0);
+  const SIEG = 15; // Sekunden, bis Nichtstun gewonnen hat
+  const stand = document.querySelector<HTMLElement>('#nichts-tun .stand')!;
+  let verloren = 0; // so lange steht der Spott noch da
+  let gold: { x: number; y: number; vx: number; vy: number; dreh: number }[] = [];
+  const gestoert = () => {
+    if (ruhe > 3) verloren = 2.5;
+    ruhe = 0;
+  };
+  const sage = (satz: string) => {
+    if (stand.textContent !== satz) stand.textContent = satz;
+  };
   for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, gestoert, { passive: true });
 
   let t = 0;
@@ -30,6 +41,10 @@ import Bewegung from '../components/Bewegung.astro';
   const neu = buehne(document.querySelector<HTMLCanvasElement>('#nichts-tun canvas')!, (g, w, h, dt) => {
     t += dt;
     ruhe += dt;
+    verloren -= dt;
+    const sieg = ruhe >= SIEG;
+    sage(steht() ? '' : sieg ? 'Gewonnen!' : verloren > 0 ? 'Bewegt. Von vorn.' : `Nichts getan: ${Math.floor(ruhe)} s`);
+    stand.classList.toggle('sieg', sieg);
     glut = max(0, min(1, glut + (ruhe > 0.8 ? dt / 6 : -dt)));
 
     const unten = h * (w <= 700 ? 0.87 : 0.93); // auf dem Handy bleibt darunter Platz für den Schalter
@@ -120,6 +135,20 @@ import Bewegung from '../components/Bewegung.astro';
       oval(x - r * 0.3, y - r * 0.3, r * 0.24, r * 0.24, '#eaffdf');
     }
     g.globalAlpha = 1;
+
+    // Wer lange genug nichts tut, bekommt Gold aus dem Kessel. Es bleibt unter dem Text.
+    if (sieg && gold.length < 70) gold.push({ x: cx + (Math.random() - 0.5) * k, y: rand, vx: (Math.random() - 0.5) * w * 0.9, vy: -Math.sqrt(2.2 * h * max(40, platz - k * 1.15) * (0.4 + 0.6 * Math.random())), dreh: Math.random() * 6 });
+    gold = gold.filter((m) => {
+      m.vy += h * 1.1 * dt;
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.dreh += dt * 7;
+      const r = k * 0.07;
+      const a = r * Math.abs(sin(m.dreh)) + 1.5;
+      oval(m.x, m.y, a, r, '#b8791c');
+      oval(m.x, m.y, a * 0.8, r * 0.8, '#ffd159');
+      return m.y < h + r;
+    });
   });
   document.fonts.ready.then(neu); // Die Schrift kann den Text umbrechen, daran hängt die Größe des Kessels.
 </script>
@@ -134,10 +163,20 @@ import Bewegung from '../components/Bewegung.astro';
   #nichts-tun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #nichts-tun .erster { align-items: start; justify-items: center; text-align: center; padding-top: calc(var(--hoehe) + min(9vh, 4.625rem)); padding-bottom: 45vh; }
   #nichts-tun h2 { max-width: 11em; font-size: clamp(2.5rem, min(6vw, 11vh), 5.25rem); font-weight: 400; color: #ffd159; margin: 0.5rem 0 0.875rem; }
+  #nichts-tun .satz { margin-inline: auto; }
   #nichts-tun .bald { color: #adffb0; font-weight: 600; }
   #nichts-tun .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #1a142e; border-color: #5fe85a; border-radius: 18px; }
+  #nichts-tun .stand { position: absolute; z-index: 2; left: max(5vw, 1.25rem); bottom: 1.25rem; font: 1.25rem/2.75rem var(--titel); color: #adffb0; pointer-events: none; }
+  #nichts-tun .stand.sieg { color: #ffd159; }
+
+  /* Der Name blubbert hoch. */
+  @media screen {
+    html.morph:not(.ruhig) #nichts-tun h2 { transition: scale 0.7s cubic-bezier(0.3, 1.9, 0.5, 1), translate 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+    html.morph:not(.ruhig) #nichts-tun:not(.da) h2 { scale: 0.5; translate: 0 30vh; transition: scale 0s 1s, translate 0s 1s; }
+  }
 
   @media (max-width: 700px) {
     #nichts-tun .leiste a { font-size: 0.875rem; }
+    #nichts-tun .stand { bottom: 4.25rem; font-size: 1rem; }
   }
 </style>

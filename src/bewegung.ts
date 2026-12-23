@@ -1,17 +1,29 @@
 /**
- * Alles, was sich von selbst bewegt, läuft hierüber: Es hält an, wenn „Bewegung aus“ gedrückt ist oder das System
- * weniger Bewegung wünscht, und rechnet nur, solange man es sieht.
+ * Alles, was sich von selbst bewegt, läuft hierüber: Es hält an, wenn das System weniger Bewegung wünscht oder der
+ * Besucher sie anhält, und rechnet nur, solange man es sieht. Der Knopf geht vor, seine Wahl bleibt im Browser gespeichert.
  */
 const wunsch = matchMedia('(prefers-reduced-motion: reduce)');
 let still = false;
+const MERKE = 'bewegung';
+function gemerkt() {
+  try {
+    return localStorage.getItem(MERKE);
+  } catch {
+    return null; // Speicher gesperrt
+  }
+}
 const folgen: (() => void)[] = [];
+const buehnen: (() => void)[] = [];
 
 export const steht = () => still;
-export const beiWechsel = (f: () => void) => folgen.push(f);
+
+/** morph.ts ruft das, wenn sich ändert, welche Abschnitte ganz verdeckt sind (Klasse `verdeckt`). Sie sollen nicht weiterrechnen. */
+export const pruefeAlle = () => buehnen.forEach((f) => f());
 
 function setze(wert: boolean) {
   still = wert;
-  for (const k of document.querySelectorAll('.bewegung')) k.textContent = wert ? 'Bewegung an' : 'Bewegung aus';
+  for (const k of document.querySelectorAll('.bewegung')) k.textContent = wert ? 'Bewegung einschalten' : 'Bewegung anhalten';
+  document.documentElement.classList.toggle('ruhig', wert);
   for (const f of folgen) f();
 }
 
@@ -41,18 +53,24 @@ export function buehne(canvas: HTMLCanvasElement, male: (g: CanvasRenderingConte
   };
   const pruefe = () => {
     cancelAnimationFrame(lauf);
-    if (!sichtbar) return;
+    if (!sichtbar || canvas.closest('.verdeckt')) return;
     if (still) bild(0);
     else lauf = requestAnimationFrame(weiter);
   };
   new IntersectionObserver((e) => ((sichtbar = e.at(-1)!.isIntersecting), pruefe())).observe(canvas);
   new ResizeObserver(() => sichtbar && still && bild(0)).observe(canvas);
   folgen.push(pruefe);
+  buehnen.push(pruefe);
   return () => sichtbar && still && bild(0);
 }
 
 document.addEventListener('click', (e) => {
-  if ((e.target as Element).closest('.bewegung')) setze(!still);
+  if ((e.target as Element).closest('.bewegung')) {
+    setze(!still);
+    try {
+      localStorage.setItem(MERKE, still ? 'aus' : 'an');
+    } catch {} // Dann gilt es nur bis zum Neuladen.
+  }
 });
-wunsch.addEventListener('change', () => setze(wunsch.matches));
-setze(wunsch.matches);
+wunsch.addEventListener('change', () => gemerkt() ?? setze(wunsch.matches));
+setze(gemerkt() ? gemerkt() === 'aus' : wunsch.matches);
