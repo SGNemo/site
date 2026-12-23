@@ -33,7 +33,7 @@ test('jede Adresse der alten Nemo-Website bleibt erreichbar', () => {
     for (const ende of ['/', '.html']) assert.equal(ziel(p + ende), nemo + p);
   for (const p of ['/og-image.png', '/apple-touch-icon.png', '/brand/logo-mark.svg', '/sitemap-index.xml', '/sitemap-0.xml'])
     assert.equal(ziel(p), nemo + p);
-  for (const p of ['/es', '/fr', '/pt-br', '/fr/install']) assert.equal(ziel(p), `${nemo}/en`);
+  for (const p of ['/es', '/fr', '/pt-br', '/es.html', '/fr.html', '/pt-br.html', '/fr/install']) assert.equal(ziel(p), `${nemo}/en`);
   for (const p of ['/impressum', '/datenschutz']) assert.equal(ziel(p), 'hier');
 });
 
