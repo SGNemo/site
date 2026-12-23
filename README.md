@@ -17,6 +17,18 @@ Die Projekte stehen als schräge Tafeln nebeneinander, auf dem Handy als Bänder
 ## Verwandlung
 `src/morph.ts` lässt den alten Abschnitt stehen, während der neue darüber aufgeht. Wie das aussieht, steht je Projekt in `src/formen.ts`: `pfad` schneidet das neue Projekt aus, `rand` malt die Kante, beide nur aus dem Fortschritt von 0 bis 1. Ohne Eintrag geht das Projekt als Kreis auf. Das gilt beim Scrollen immer, auch bei angehaltener Bewegung. Nur ohne Skript und in sehr flachen Fenstern stehen die Abschnitte schlicht untereinander.
 
+## Bilder aus den Spielen
+Jedes Spiel hat seine Bilder in `src/assets/<id>/`. Hat sich dort etwas geändert, holt ein Befehl alles neu:
+
+```
+python3 werkzeug/bilder.py suffering ../end-my-suffering
+python3 werkzeug/bilder.py nichts-tun ../Do-nothing-and-still-Win
+python3 werkzeug/bilder.py kruemelbruch ../game.exe
+python3 werkzeug/bilder.py ameisen ../AntsEverywhere
+```
+
+Einstieg und Abschnitt nehmen dieselben Dateien. Größe, Anzahl und Reihenfolge der Figuren stehen in der `.json` neben dem Bild, der Code liest sie von dort. Wer ein einzelnes Bild tauscht, behält den Dateinamen und passt bei anderen Maßen die `.json` an. Das Dorf von Krümelbruch fotografiert `werkzeug/dorf.mjs`.
+
 ## Teaser und voller Abschnitt
 Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `zusatz`, `neben`, Inhalt darunter). Das Aussehen bleibt.
 

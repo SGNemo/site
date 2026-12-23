@@ -17,10 +17,12 @@ import diener from '../assets/nichts-tun/diener.webp';
 <script>
   import { buehne, steht } from '../bewegung';
   import { lade } from '../teile/bilder';
+  import bogen from '../assets/nichts-tun/diener.json';
+  import topf from '../assets/nichts-tun/kessel.json';
 
   const { PI, sin, max, min, hypot, random, floor } = Math;
   const SIEG = 15; // Sekunden, bis Nichtstun gewonnen hat
-  const ARTEN = 12; // Zeilen in diener.webp, je 7 Bilder Laufen und eins Erschrecken
+  const ARTEN = bogen.arten; // Zeilen in diener.webp, je Zeile erst Laufen, dann ein Bild Erschrecken
   const abschnitt = document.querySelector<HTMLElement>('#nichts-tun')!;
   const canvas = abschnitt.querySelector('canvas')!;
   const text = abschnitt.querySelector<HTMLElement>('.text')!;
@@ -69,7 +71,8 @@ import diener from '../assets/nichts-tun/diener.webp';
     const m = max(90, min(fuss - oben, h * 0.5, w * 0.7)); // Höhe des Kessels
     const cx = w / 2;
     const mund = fuss - m * 0.86;
-    const klein = m / 253 * 1.02;
+    const [db, dh] = bogen.zelle;
+    const klein = (m / topf.zelle[1]) * 1.02;
 
     const spucke = (fertig = false) => {
       const a = random() * 2 * PI;
@@ -117,14 +120,14 @@ import diener from '../assets/nichts-tun/diener.webp';
           q.y += ((zy - q.y) / weit) * min(v, weit);
         }
       }
-      const spalte = q.schreck > 0 ? 7 : floor(q.takt) % 7;
+      const spalte = q.schreck > 0 ? bogen.laufen : floor(q.takt) % bogen.laufen;
       const links = (q.heim ? cx : q.zx) < q.x;
       zeichne.push([q.y, () => {
         schatten(q.x, q.y - 3, 26 * klein);
         g.save();
         g.translate(q.x, q.y - hoch);
         if (links) g.scale(-1, 1);
-        g.drawImage(diener, spalte * 168, q.art * 150, 168, 150, -84 * klein, -140 * klein, 168 * klein, 150 * klein);
+        g.drawImage(diener, spalte * db, q.art * dh, db, dh, (-db / 2) * klein, -bogen.fuss * klein, db * klein, dh * klein);
         g.restore();
       }]);
       return true;
@@ -132,8 +135,9 @@ import diener from '../assets/nichts-tun/diener.webp';
     zeichne.push([fuss, () => {
       schatten(cx, fuss - 4, m * 0.32);
       const stufe = min(3, floor(glut * 4));
-      const breit = (m * 273) / 253;
-      g.drawImage(kessel, (floor(t * (8 + stufe * 4)) % 8) * 273, stufe * 253, 273, 253, cx - breit / 2, fuss - m * 0.945, breit, m);
+      const [kb, kh] = topf.zelle;
+      const breit = (m * kb) / kh;
+      g.drawImage(kessel, (floor(t * (8 + stufe * 4)) % topf.bilder) * kb, stufe * kh, kb, kh, cx - breit / 2, fuss - m * 0.945, breit, m);
     }]);
     zeichne.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
 
