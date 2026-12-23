@@ -23,6 +23,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
 </Abschnitt>
 <script>
   import szene from '../assets/kruemelbruch/welt.json';
+  import bogen from '../assets/kruemelbruch/krumel.json';
   import { buehne, steht } from '../bewegung';
 
   // Blöcke je 16 px: Gras, dann drei Schichten zu 16 mit je zwölf Erz-Bildern.
@@ -31,7 +32,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const ERZ = [62, 74, 86, 98, 110, 122]; // Kohle, Kupfer, Eisen, Türkis, Gold, Smaragd
   const REIHEN = 8;
   // Krümel: je Zeile eine Art, darin 6 Bilder Graben, 6 Laufen, 2 Jubeln.
-  const ARTEN = 6;
+  const ARTEN = bogen.arten;
   const FACH = [1, 3, 1, 5, 1, 3, 1, 10]; // so viel mal zählt eine Kugel, die hier landet
   const zufall = (n: number) => {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;

@@ -4,6 +4,7 @@
  */
 import block from './assets/kruemelbruch/block.png';
 import krumel from './assets/kruemelbruch/krumel.png';
+import krumelBogen from './assets/kruemelbruch/krumel.json';
 import welt from './assets/kruemelbruch/welt.webp';
 import dorfLage from './assets/kruemelbruch/welt.json';
 import fisch from './assets/nemo.svg';
@@ -59,9 +60,11 @@ const ZETTEL = ['Zahnarzt', 'Miete', 'Müll raus', 'Geschenk', 'Steuer', 'Wäsch
 
 /** Der Ausschnitt des Waldes mit Feuer und Held in der Mitte. */
 const waldLage = (w: number, h: number, boden: number) => {
-  const s = Math.max(w / 1800, h / 1000, boden / 760);
+  const [b, hh] = szene.groesse;
+  // Ringsum bleibt etwas Rand, damit nie ein Streifen offen steht.
+  const s = Math.max(w / (b * 0.94), h / (hh * 0.93), boden / (szene.boden - 30), (h - boden) / (hh - szene.boden));
   const x = w / 2 - (szene.feuer[0] * 0.35 + szene.held[0] * 0.65) * s;
-  return { s, x: Math.min(0, Math.max(w - szene.groesse[0] * s, x)), y: boden - 790 * s };
+  return { s, x: Math.min(0, Math.max(w - b * s, x)), y: boden - szene.boden * s };
 };
 
 export function baue(): Record<string, Welt> {
@@ -248,7 +251,7 @@ export function baue(): Record<string, Welt> {
         if (!da(leute)) return;
         const c = Math.max(32, Math.round((m * 0.95) / 16) * 16);
         g.imageSmoothingEnabled = false;
-        spiegel(g, Math.round(x), Math.round(y + 2), links, () => g.drawImage(leute, (6 + (Math.floor(t * 10 + i) % 6)) * 16, (i % 6) * 16, 16, 16, -c / 2, -c, c, c));
+        spiegel(g, Math.round(x), Math.round(y + 2), links, () => g.drawImage(leute, (6 + (Math.floor(t * 10 + i) % 6)) * 16, (i % krumelBogen.arten) * 16, 16, 16, -c / 2, -c, c, c));
         g.imageSmoothingEnabled = true;
       },
     },
@@ -302,8 +305,9 @@ export function baue(): Record<string, Welt> {
     'nichts-tun': {
       grund(g, w, h) {
         if (!da(wiese)) return;
-        const s = Math.max(w / 900, h / 900);
-        g.drawImage(wiese, w - 1920 * s, h - 1080 * s, 1920 * s, 1080 * s);
+        const { naturalWidth: b, naturalHeight: hh } = wiese;
+        const s = Math.max(w / (b * 0.47), h / (hh * 0.83));
+        g.drawImage(wiese, w - b * s, h - hh * s, b * s, hh * s);
       },
       figur(g, i, x, y, m, t, links) {
         if (!da(diener)) return;
@@ -322,9 +326,11 @@ export function baue(): Record<string, Welt> {
         if (!da(hell)) return;
         // Feuer und Axt leuchten einen Teil des Waldes farbig aus.
         const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
+        const d = g.getTransform().a;
+        c.width = w * d;
+        c.height = h * d;
         const l = c.getContext('2d')!;
+        l.scale(d, d);
         l.fillStyle = '#000';
         l.fillRect(0, 0, w, h);
         l.globalCompositeOperation = 'lighter';
@@ -338,7 +344,7 @@ export function baue(): Record<string, Welt> {
         l.globalCompositeOperation = 'multiply';
         l.drawImage(hell, x, y, b * s, hh * s);
         g.globalCompositeOperation = 'lighter';
-        g.drawImage(c, 0, 0);
+        g.drawImage(c, 0, 0, w, h);
         g.globalCompositeOperation = 'source-over';
       },
       leben(g, w, h, boden, t) {

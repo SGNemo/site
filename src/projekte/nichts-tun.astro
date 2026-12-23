@@ -134,7 +134,7 @@ import diener from '../assets/nichts-tun/diener.webp';
     });
     zeichne.push([fuss, () => {
       schatten(cx, fuss - 4, m * 0.32);
-      const stufe = min(3, floor(glut * 4));
+      const stufe = min(topf.stufen - 1, floor(glut * topf.stufen));
       const [kb, kh] = topf.zelle;
       const breit = (m * kb) / kh;
       g.drawImage(kessel, (floor(t * (8 + stufe * 4)) % topf.bilder) * kb, stufe * kh, kb, kh, cx - breit / 2, fuss - m * 0.945, breit, m);

@@ -45,6 +45,7 @@ def kruemelbruch(spiel):
         for i, f in enumerate(verteilt(a['mine']['frames'], 6) + verteilt(a['walk']['frames'], 6) + a['cheer']['frames'][:2]):
             o.paste(im.crop((f * b, 0, f * b + 16, 16)), (i * 16, r * 16))
     o.save(ziel / 'krumel.png', optimize=True)
+    schreibe('kruemelbruch/krumel.json', {'arten': len(ARTEN)})
 
     # 14 Gras, je 16 Erde, Lehm und Stein, dann je Erz 12 (arm, normal, reich)
     im, b, a = streifen('block')
@@ -185,7 +186,7 @@ def suffering(spiel):
     dunkel, hell = licht.bau(WALD)
     for name, m in (('dunkel', np.clip(dunkel * 1.12, 0, 1)), ('hell', hell)):
         Image.fromarray((m * 255).astype('uint8')).save(ziel / f'{name}.webp', quality=72)
-    schreibe('suffering/szene.json', {'groesse': [1920, 1080], 'feuer': [1212, 775], 'held': [1465, 860], 'augen': AUGEN})
+    schreibe('suffering/szene.json', {'groesse': [1920, 1080], 'boden': 790, 'feuer': [1212, 775], 'held': [1465, 860], 'augen': AUGEN})
 
     b, h, unten = 190, 170, 12
     warm = np.array([1.12, 0.98, 0.80])

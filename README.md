@@ -27,7 +27,7 @@ python3 werkzeug/bilder.py kruemelbruch ../game.exe
 python3 werkzeug/bilder.py ameisen ../AntsEverywhere
 ```
 
-Einstieg und Abschnitt nehmen dieselben Dateien. Größe, Anzahl und Reihenfolge der Figuren stehen in der `.json` neben dem Bild, der Code liest sie von dort. Wer ein einzelnes Bild tauscht, behält den Dateinamen und passt bei anderen Maßen die `.json` an. Das Dorf von Krümelbruch fotografiert `werkzeug/dorf.mjs`.
+Einstieg und Abschnitt nehmen dieselben Dateien. Größe und Anzahl der Figuren stehen in der `.json` neben dem Bild, der Code liest sie von dort. Nur die Reihenfolge der Blöcke von Krümelbruch (`block.png`) steht doppelt, in `bilder.py` und oben im Skript von `kruemelbruch.astro`. Wer ein einzelnes Bild tauscht, behält den Dateinamen und passt bei anderen Maßen die `.json` an. Das Dorf von Krümelbruch fotografiert `werkzeug/dorf.mjs`.
 
 ## Teaser und voller Abschnitt
 Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `zusatz`, `neben`, Inhalt darunter). Das Aussehen bleibt.
