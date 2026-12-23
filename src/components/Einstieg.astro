@@ -1,8 +1,14 @@
 ---
 /**
- * Der Einstieg: ruhiges Wasser, jedes Projekt treibt als kleines Ding darauf. Das Bild dazu ist
- * src/assets/home/<id>.svg oder .png, die Wasserlinie liegt auf 82 % seiner Höhe.
+ * Der Einstieg: alle Projekte nebeneinander, jedes in seinem Stil. Figuren laufen quer hindurch und werden in jeder Welt
+ * zu etwas anderem. Lage der Tafeln: src/tafeln.ts, ihr Inhalt: src/welten.ts. Ohne Skript stehen dort die Bilder
+ * aus src/assets/home/<id>.
  */
+import '@fontsource/lobster/latin-400.css';
+import '@fontsource/grenze-gotisch/latin-700.css';
+import '@fontsource/silkscreen/latin-400.css';
+import '@fontsource/spectral/latin-500-italic.css';
+import '@fontsource-variable/atkinson-hyperlegible-next';
 import { projekte } from '../projekte';
 import Leiste from './Leiste.astro';
 import Bewegung from './Bewegung.astro';
@@ -12,140 +18,174 @@ const bild = (id: string) => {
   if (!b) throw new Error(`Für "${id}" fehlt das Bild in src/assets/home/`);
   return b.default;
 };
+const titel = 'Alles, was ich baue.';
+let n = 0;
 ---
 <header class="einstieg" id="start">
   <Leiste />
-  <canvas aria-hidden="true"></canvas>
-  <div class="ufer">
-    <h1 tabindex="-1">Alles, was ich baue.</h1>
-    <p>Such dir was aus. Oder lass dich treiben.</p>
+  <div class="kopf">
+    <h1 tabindex="-1">
+      <span class="vorlesen">{titel}</span>
+      <span class="buchstaben" aria-hidden="true">{titel.split(' ').map((w) => <><span class="wort">{[...w].map((b) => <i class={`stil${n++ * 3 % 5}`}>{b}</i>)}</span>{' '}</>)}</span>
+    </h1>
+    <p>Fünf Welten auf einer Seite. <span class="los">Scroll los, sie gehen ineinander über.</span></p>
+    <Bewegung />
   </div>
-  <div class="tore">
+  <nav class="tafeln" aria-label="Welten">
+    <canvas aria-hidden="true"></canvas>
     {projekte.map((p) => {
       const b = bild(p.id);
-      const masse = { width: b.width, height: b.height, alt: '' };
       return (
-        <a class="tor" href={`#${p.id}`}>
-          <span class="ding"><img src={b.src} {...masse} /></span>
-          <span class="spiegel" aria-hidden="true"><img src={b.src} {...masse} /></span>
-          <span class="name">{p.name}</span>
-          <span class="art">{p.typ === 'voll' ? p.art : 'Kommt bald'}</span>
+        <a class="tor" href={`#${p.id}`} data-projekt={p.id}>
+          <img src={b.src} width={b.width} height={b.height} alt="" />
+          <span class="schild"><span class="name">{p.name}</span> <span class="art">{p.typ === 'voll' ? p.art : 'Kommt bald'}</span></span>
         </a>
       );
     })}
-  </div>
-  <Bewegung />
+  </nav>
 </header>
 <script>
-  import { buehne } from '../bewegung';
+  import { buehne, steht } from '../bewegung';
+  import { ecken, gewichte, quer, stelleAuf } from '../tafeln';
+  import { baue, stand } from '../welten';
 
   const einstieg = document.querySelector<HTMLElement>('.einstieg')!;
-  const dinge = [...einstieg.querySelectorAll<HTMLElement>('.tor')].map((el, i) => ({
-    el, i, y: 0, v: 0, x: 0, linie: 0, bilder: [...el.querySelectorAll('img')],
-  }));
-  let ringe: { x: number; y: number; t: number; kraft: number }[] = [];
-  let zeit = 0;
-  let tropfen = 2;
+  const feld = einstieg.querySelector<HTMLElement>('.tafeln')!;
+  const canvas = feld.querySelector('canvas')!;
+  const tore = [...feld.querySelectorAll<HTMLElement>('.tor')];
+  const ids = tore.map((t) => t.dataset.projekt!);
+  const welten = baue();
+  for (const el of tore) el.classList.toggle('bild', !welten[el.dataset.projekt!]);
+  stelleAuf(feld, ids);
+  feld.classList.add('gemalt');
 
-  /** Wo das Wasser beginnt, als Anteil der Höhe. */
-  const horizont = () => (innerWidth <= 700 ? 0.3 : 0.4);
-  const miss = () => {
-    const oben = einstieg.getBoundingClientRect();
-    for (const d of dinge) {
-      const r = d.el.querySelector('.ding')!.getBoundingClientRect();
-      d.x = r.left + r.width / 2 - oben.left;
-      d.linie = r.bottom - oben.top;
+  // `ort` läuft von 0 bis zur Zahl der Tafeln, die Nachkommastelle ist der Platz in der Tafel.
+  const laeufer = Array.from({ length: 9 }, (_, i) => ({ ort: (((i % 3 === 2 ? i / 3 : i / 1.5 + 0.2) * ids.length) / (i % 3 === 2 ? 3 : 6)) % ids.length, tempo: i % 3 === 2 ? -0.05 : 0.065, hopp: 0, nah: false }));
+  const gruende: { c: HTMLCanvasElement; plan: string }[] = ids.map(() => ({ c: document.createElement('canvas'), plan: '' }));
+  let zeiger: [number, number] | undefined;
+  let offen = -1; // Tafel unter dem Zeiger oder mit Fokus
+  let t = 0;
+  let schilder = '';
+
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    t += dt;
+    const band = quer();
+    gewichte.forEach((a, k) => (gewichte[k] = a + ((offen === k ? 1.45 : 1) - a) * (steht() ? 1 : Math.min(1, dt * 7))));
+    const lage = ids.map((_, k) => ecken(k, w, h));
+    const kasten = lage.map((e) => {
+      const xs = e.map((q) => q[0]);
+      const ys = e.map((q) => q[1]);
+      return { x: Math.min(...xs), y: Math.min(...ys), b: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    });
+    const lauf = band ? 0.78 : 0.72; // Höhe des Weges in der Tafel
+    const m = band ? Math.min(64, (h / ids.length) * 0.5) : Math.min(h * 0.24, (w / ids.length) * 0.5);
+
+    for (const q of laeufer) {
+      q.ort = (q.ort + q.tempo * dt * (band ? 1.6 : 1) + ids.length) % ids.length;
+      q.hopp = Math.max(0, q.hopp - dt);
     }
-  };
-  new ResizeObserver(miss).observe(einstieg);
-  document.fonts.ready.then(miss);
-  addEventListener('load', miss);
-
-  buehne(einstieg.querySelector('canvas')!, (g, w, h, dt) => {
-    zeit += dt;
-    const see = h * horizont();
-    const himmel = g.createLinearGradient(0, 0, 0, see);
-    himmel.addColorStop(0, '#d3e2e0');
-    himmel.addColorStop(1, '#f3efe0');
-    g.fillStyle = himmel;
-    g.fillRect(0, 0, w, see + 1);
-    // Zwei ferne Ufer im Dunst
-    for (const [farbe, hoch, lang, versatz] of [['#c3d6d4', 0.1, 420, 1], ['#a9c5c5', 0.055, 270, 4]] as const) {
-      g.fillStyle = farbe;
+    ids.forEach((id, k) => {
+      const e = lage[k];
+      const r = kasten[k];
+      const boden = r.h * lauf;
+      g.save();
       g.beginPath();
-      g.moveTo(0, see + 1);
-      for (let x = 0; x <= w + 20; x += 20) g.lineTo(x, see - h * hoch * (0.55 + 0.3 * Math.sin(x / lang + versatz) + 0.15 * Math.sin((x / lang) * 2.7 + versatz)));
-      g.lineTo(w, see + 1);
-      g.fill();
-    }
-    const wasser = g.createLinearGradient(0, see, 0, h);
-    wasser.addColorStop(0, '#8db8ba');
-    wasser.addColorStop(0.15, '#3f7780');
-    wasser.addColorStop(1, '#17414c');
-    g.fillStyle = wasser;
-    g.fillRect(0, see, w, h - see);
-
-    // Glanz auf den Wellen: vorn groß und langsam, hinten fein
-    g.lineCap = 'round';
-    for (let i = 0; i < 70; i++) {
-      const n = (i * 0.61803) % 1;
-      const u = ((i * 7.13) % 10) / 10;
-      const tiefe = u * u;
-      const y = see + 4 + tiefe * (h - see);
-      const x = ((n * w + zeit * (4 + 14 * tiefe) + 60) % (w + 120)) - 60;
-      const lang = (10 + 70 * tiefe) * (0.6 + 0.4 * Math.sin(zeit * 0.7 + i));
-      g.strokeStyle = `rgba(226,243,238,${0.1 + 0.16 * (0.5 + 0.5 * Math.sin(zeit * 0.9 + i * 2))})`;
-      g.lineWidth = 1 + 2 * tiefe;
-      g.beginPath();
-      g.moveTo(x - lang / 2, y);
-      g.quadraticCurveTo(x, y - 3 - 3 * tiefe, x + lang / 2, y);
-      g.stroke();
-    }
-
-    if (dt && (tropfen -= dt) < 0) {
-      tropfen = 2.5 + 2 * Math.random();
-      const d = dinge[Math.floor(Math.random() * dinge.length)];
-      ringe.push({ x: d.x, y: d.linie, t: 0, kraft: 0.3 });
-    }
-    for (const r of ringe) {
-      const vorher = r.t * 110;
-      r.t += dt;
-      const weit = r.t * 110;
-      for (const d of dinge) {
-        const abstand = Math.hypot(d.x - r.x, (d.linie - r.y) * 3);
-        if (abstand > 12 && abstand >= vorher && abstand < weit) d.v -= (r.kraft * 95) / (1 + r.t);
+      e.forEach(([x, y]) => g.lineTo(x, y));
+      g.clip();
+      const welt = welten[id];
+      if (!welt) {
+        g.restore();
+        return;
       }
-      for (let k = 0; k < 3; k++) {
-        const a = weit - k * 17;
-        if (a <= 0) continue;
-        g.strokeStyle = `rgba(235,248,244,${Math.max(0, 0.55 * r.kraft * (1 - r.t / 3.2)) * (1 - k * 0.28)})`;
-        g.lineWidth = 2;
-        g.beginPath();
-        g.ellipse(r.x, r.y, a, a / 3, 0, 0, 7);
-        g.stroke();
+      // Der Hintergrund ist so breit, dass er auch die aufgezogene Tafel füllt, und wird nur bei neuer Größe gemalt.
+      const breit = band ? Math.ceil(r.b) : Math.ceil((w / ids.length) * 1.5 + h * 0.14 + 30);
+      const hoch = band ? Math.ceil((h / ids.length) * 1.5 + 30) : Math.ceil(r.h);
+      const d = canvas.width / w;
+      const plan = `${breit} ${hoch} ${d} ${stand()}`;
+      if (gruende[k].plan !== plan) {
+        gruende[k].plan = plan;
+        const c = gruende[k].c;
+        c.width = breit * d;
+        c.height = hoch * d;
+        const gg = c.getContext('2d')!;
+        gg.scale(d, d);
+        welt.grund(gg, breit, hoch, hoch * lauf);
       }
-    }
-    ringe = ringe.filter((r) => r.t < 3.2);
+      const x0 = r.x + (r.b - breit) / 2;
+      const y0 = r.y + boden - hoch * lauf;
+      g.save();
+      g.translate(x0, y0);
+      g.drawImage(gruende[k].c, 0, 0, breit, hoch);
+      welt.leben?.(g, breit, hoch, hoch * lauf, t);
+      g.restore();
 
-    for (const d of dinge) {
-      d.v += (-d.y * 22 - d.v * 2.2) * dt;
-      d.y += d.v * dt;
-      const y = d.y + Math.sin(zeit * 1.1 + d.i * 1.9) * 3;
-      const schief = Math.sin(zeit * 0.8 + d.i * 2.3) * 2.2 + d.v * 0.05;
-      d.bilder[0].style.transform = `translateY(${y}px) rotate(${schief}deg)`;
-      d.bilder[1].style.transform = `scaleY(-1) translateY(${y}px) rotate(${schief}deg)`;
+      laeufer.forEach((q, i) => {
+        const l = q.ort - k;
+        // An der Kante ist jeder zugleich in beiden Welten, darum reicht jede Tafel ein Stück weiter.
+        const nah = band ? (l >= 0 && l < 1 ? l : NaN) : [l, l - ids.length, l + ids.length].find((v) => v > -0.5 && v < 1.5) ?? NaN;
+        if (Number.isNaN(nah)) return;
+        const links = q.tempo < 0;
+        const v = Math.floor(q.ort);
+        const mitte = (j: number) => (lage[j][0][0] + lage[j][3][0]) / 2;
+        const ende = (j: number) => (lage[j][1][0] + lage[j][2][0]) / 2;
+        const x = band ? -m + nah * (w + 2 * m) : mitte(v) + (q.ort - v) * (ende(v) - mitte(v));
+        const y = r.y + boden;
+        const hopp = q.hopp ? Math.sin((1 - q.hopp / 0.6) * Math.PI) * m * 0.8 : 0;
+        if (l >= 0 && l < 1) {
+          const trifft = !!zeiger && Math.hypot(zeiger[0] - x, zeiger[1] - (y - m * 0.5)) < m * 0.7;
+          if (trifft && !q.nah) q.hopp = 0.6;
+          q.nah = trifft;
+        }
+        welt.figur(g, i, x, y - hopp, m, t, links);
+      });
+      if (offen >= 0 && offen !== k) {
+        g.fillStyle = 'rgba(251,243,223,.28)';
+        g.fillRect(r.x, r.y, r.b, r.h);
+      }
+      g.restore();
+    });
+
+    // Die Links liegen genau auf den Tafeln.
+    const jetzt = kasten.map((r) => `${r.x.toFixed()} ${r.y.toFixed()} ${r.b.toFixed()} ${r.h.toFixed()}`).join();
+    if (jetzt !== schilder) {
+      schilder = jetzt;
+      tore.forEach((el, k) => {
+        const r = kasten[k];
+        el.style.left = `${r.x}px`;
+        el.style.top = `${r.y}px`;
+        el.style.width = `${r.b}px`;
+        el.style.height = `${r.h}px`;
+        // Das Schild steht mitten über dem sichtbaren Teil der Unterkante, auf Bändern unter der Oberkante.
+        const [, , rechts, links] = lage[k];
+        el.style.padding = band ? `${Math.max(0, -r.y) + (k % 2 ? 12 : 24)}px 21px 0` : `0 ${r.x + r.b - Math.min(w, rechts[0]) + 6}px 0 ${Math.max(0, links[0]) - r.x + 6}px`;
+        el.style.clipPath = `polygon(${lage[k].map(([x, y]) => `${(x - r.x).toFixed(1)}px ${(y - r.y).toFixed(1)}px`).join(',')})`;
+      });
     }
   });
 
-  let letzter = { x: 0, y: 0 };
-  const ring = (e: PointerEvent, kraft: number, abstand: number) => {
-    const r = einstieg.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    if (y < r.height * horizont() || Math.hypot(x - letzter.x, y - letzter.y) < abstand) return;
-    letzter = { x, y };
-    ringe.push({ x, y, t: 0, kraft });
+  tore.forEach((el, k) => {
+    for (const e of ['pointerenter', 'focus']) el.addEventListener(e, () => ((offen = k), neu()));
+    for (const e of ['pointerleave', 'blur']) el.addEventListener(e, () => ((offen = -1), neu()));
+  });
+  feld.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    zeiger = [e.clientX - r.left, e.clientY - r.top];
+  }, { passive: true });
+  feld.addEventListener('pointerleave', () => (zeiger = undefined));
+  const wart = setInterval(() => {
+    neu(); // Steht die Bewegung, fehlt sonst, was erst jetzt geladen ist.
+    if (stand() >= 10) clearInterval(wart);
+  }, 300);
+
+  // Die Überschrift wechselt Buchstabe für Buchstabe den Stil, unter dem Zeiger sofort.
+  const lettern = [...einstieg.querySelectorAll<HTMLElement>('.buchstaben i')];
+  const dreh = (el: HTMLElement) => {
+    const alt = Number(el.className.slice(-1));
+    el.className = `stil${(alt + 1 + Math.floor(Math.random() * 4)) % 5}`;
+    if (!steht()) el.animate([{ transform: 'rotate(-14deg) scale(1.35)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
   };
-  einstieg.addEventListener('pointermove', (e) => ring(e, 0.35, 90), { passive: true });
-  einstieg.addEventListener('pointerdown', (e) => ring(e, 1, 0));
+  for (const el of lettern) el.addEventListener('pointerenter', () => dreh(el));
+  setInterval(() => {
+    if (!steht() && !einstieg.classList.contains('verdeckt') && document.visibilityState === 'visible') dreh(lettern[Math.floor(Math.random() * lettern.length)]);
+  }, 700);
 </script>

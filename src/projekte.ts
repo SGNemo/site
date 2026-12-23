@@ -1,6 +1,7 @@
 /**
  * Alle Projekte der Hauptseite, in der Reihenfolge der Seite. Ein neues Projekt ist ein Eintrag hier plus
- * `src/projekte/<id>.astro` (Aussehen und Inhalt) und das Bild `src/assets/home/<id>` für den Einstieg. Leiste und Einstieg entstehen daraus von selbst.
+ * `src/projekte/<id>.astro` (Aussehen und Inhalt) und das Bild `src/assets/home/<id>` für den Einstieg. Leiste und Einstieg entstehen
+ * daraus von selbst. Eine eigene bewegte Welt im Einstieg (src/welten.ts) und eine eigene Verwandlung (src/formen.ts) kann es dazu geben.
  */
 interface Basis {
   /** Anker in der Adresse und Name der Datei in src/projekte/. */
@@ -74,6 +75,6 @@ export const projekte: Projekt[] = [
     typ: 'teaser',
     name: 'End my suffering',
     kurz: 'Suffering',
-    satz: 'Mehr verrate ich noch nicht.',
+    satz: 'Im Wald brennt noch ein Licht.',
   },
 ];

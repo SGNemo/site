@@ -1,12 +1,214 @@
 ---
-// Stimmung noch offen: Teaser ohne eigenen Stil.
+// Wald, Gestalten und Held: end-my-suffering/assets, dort „alles schwarz und gestochen, Farbe kommt nur mit dem Licht“.
+// dunkel.webp und hell.webp sind dieselbe Szene ohne und mit Licht, 1920 x 1080.
+import '@fontsource/grenze-gotisch/latin-700.css';
+import '@fontsource/grenze/latin-500.css';
 import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
+import dunkel from '../assets/suffering/dunkel.webp';
+import hell from '../assets/suffering/hell.webp';
+import held from '../assets/suffering/held.webp';
+import figuren from '../assets/suffering/figuren.webp';
 ---
-<Abschnitt id="suffering" />
+<Abschnitt id="suffering">
+  <Fragment slot="bild">
+    <canvas data-dunkel={dunkel.src} data-hell={hell.src} data-held={held.src} data-figuren={figuren.src} aria-hidden="true"></canvas>
+    <Bewegung />
+  </Fragment>
+</Abschnitt>
+<script>
+  import { buehne, steht } from '../bewegung';
+  import { lade } from '../teile/bilder';
+
+  const BILD = [1920, 1080];
+  const FEUER = [1212, 775];
+  // Augenpaare im Dunkeln: Ort in der Szene, Abstand, Farbe
+  const AUGEN: [number, number, number, string][] = [
+    [800, 505, 13, '#ffd45a'], [1118, 478, 9, '#ff7a3a'], [575, 760, 9, '#ff5a4a'], [1660, 640, 14, '#ffd45a'], [905, 915, 24, '#8dffb0'],
+    [335, 668, 8, '#ffd45a'], [180, 330, 12, '#ff5a4a'], [1530, 868, 9, '#ff5a4a'], [1405, 300, 10, '#8dffb0'], [640, 300, 8, '#ffd45a'],
+  ];
+
+  const abschnitt = document.querySelector<HTMLElement>('#suffering')!;
+  const canvas = abschnitt.querySelector('canvas')!;
+  const schicht = document.createElement('canvas'); // nur das, was gerade im Licht liegt
+  const s2 = schicht.getContext('2d')!;
+  let zeit = 0;
+  let zeiger: [number, number] | undefined; // in Szenenmaßen
+  let geist = { x: 640, y: 560, links: false };
+  let lichter: { x: number; y: number; t: number }[] = [];
+  let lage = { s: 1, x: 0, y: 0 };
+
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    if (![nacht, tag, held, figuren].every((b) => b.naturalWidth)) return;
+    zeit += dt;
+    const s = Math.max(w / BILD[0], h / BILD[1]);
+    lage = { s, x: (w - BILD[0] * s) * (w <= 700 ? 0.6 : 0.5), y: h - BILD[1] * s };
+
+    // Das Irrlicht schwebt dem Zeiger nach. Ohne Zeiger zieht es allein seine Runde.
+    const [zx, zy] = zeiger ?? [960 + Math.sin(zeit * 0.31) * (w <= 700 ? 260 : 700), 640 + Math.sin(zeit * 0.47) * 200];
+    const k = Math.min(1, dt * 2.6);
+    if (Math.abs(zx - geist.x) > 6) geist.links = zx < geist.x;
+    geist.x += (zx - geist.x) * k;
+    geist.y += (zy - geist.y) * k;
+
+    const flackern = steht() ? 0 : Math.sin(zeit * 11) * 0.02 + Math.sin(zeit * 17.3) * 0.015;
+    const quellen: [number, number, number, number][] = [
+      [FEUER[0], FEUER[1], 430 * (1 + flackern), 1],
+      [geist.x, geist.y, (w <= 700 ? 300 : 340) * (1 - flackern), 1],
+      ...lichter.map((l): [number, number, number, number] => [l.x, l.y, 250 * Math.min(1, l.t * 2.5) * (1 + flackern), 0.95]),
+    ];
+
+    const d = canvas.width / w;
+    if (schicht.width !== canvas.width || schicht.height !== canvas.height) {
+      schicht.width = canvas.width;
+      schicht.height = canvas.height;
+    }
+    s2.setTransform(d * s, 0, 0, d * s, d * lage.x, d * lage.y);
+    s2.globalCompositeOperation = 'source-over';
+    s2.clearRect(-9, -9, BILD[0] + 18, BILD[1] + 18);
+    for (const [x, y, r, a] of quellen) {
+      const v = s2.createRadialGradient(x, y, 0, x, y, r);
+      v.addColorStop(0, `rgba(0,0,0,${a})`);
+      v.addColorStop(0.45, `rgba(0,0,0,${a * 0.8})`);
+      v.addColorStop(1, 'rgba(0,0,0,0)');
+      s2.fillStyle = v;
+      s2.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    s2.globalCompositeOperation = 'source-in';
+    s2.drawImage(tag, 0, 0);
+
+    g.drawImage(nacht, lage.x, lage.y, BILD[0] * s, BILD[1] * s);
+    g.drawImage(schicht, 0, 0, w, h);
+    g.save();
+    g.translate(lage.x, lage.y);
+    g.scale(s, s);
+
+    const glut = (x: number, y: number, r: number, farbe: string, a: number) => {
+      const v = g.createRadialGradient(x, y, 0, x, y, r);
+      v.addColorStop(0, farbe);
+      v.addColorStop(1, 'transparent');
+      g.globalAlpha = a;
+      g.fillStyle = v;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      g.globalAlpha = 1;
+    };
+    g.globalCompositeOperation = 'lighter';
+    for (const [x, y, r] of quellen) glut(x, y, r * 0.7, x === geist.x ? '#1d6a5c' : '#8a3c10', 0.5);
+    g.globalCompositeOperation = 'source-over';
+
+    // Augen gehen nur auf, wo es dunkel ist.
+    AUGEN.forEach(([x, y, a, farbe], i) => {
+      const nah = Math.min(...quellen.map(([qx, qy, r]) => Math.hypot(qx - x, qy - y) / r));
+      const blinzelt = (zeit * 0.37 + i * 0.29) % 1 < 0.05;
+      const da = Math.max(0, Math.min(1, (nah - 0.6) * 3)) * (blinzelt ? 0 : 1);
+      if (!da) return;
+      const blick = Math.sign(geist.x - x) * 1.5;
+      g.globalAlpha = da;
+      g.fillStyle = farbe;
+      for (const q of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(x + (q * a) / 2 + blick, y, a * 0.26, a * 0.2, q * 0.35, 0, 7);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+      glut(x, y, a * 2.2, farbe, 0.25 * da);
+    });
+
+    // Lagerfeuer
+    for (let i = 0; i < 9; i++) {
+      const l = steht() ? 0.35 : (zeit * (0.8 + (i % 3) * 0.2) + i * 0.13) % 1;
+      const x = FEUER[0] + Math.sin(i * 2.4) * 26 * (1 - l) + Math.sin(zeit * 5 + i) * 5;
+      const r = 26 * (1 - l) + 3;
+      g.globalAlpha = 1 - l * 0.8;
+      g.fillStyle = l < 0.25 ? '#ffe9a0' : l < 0.55 ? '#ffb03a' : '#e8521c';
+      g.beginPath();
+      g.moveTo(x - r * 0.6, FEUER[1] + 12 - l * 85);
+      g.quadraticCurveTo(x - r * 0.5, FEUER[1] - 14 - l * 85, x + Math.sin(zeit * 6 + i) * 6, FEUER[1] - r * 1.8 - l * 85);
+      g.quadraticCurveTo(x + r * 0.5, FEUER[1] - 14 - l * 85, x + r * 0.6, FEUER[1] + 12 - l * 85);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    if (!steht())
+      for (let i = 0; i < 26; i++) {
+        const l = (zeit * (0.16 + (i % 5) * 0.03) + i * 0.17) % 1;
+        g.globalAlpha = (1 - l) * 0.9;
+        g.fillStyle = '#ffb45a';
+        g.fillRect(FEUER[0] + Math.sin(i * 5 + l * 5) * (30 + l * 120), FEUER[1] - 40 - l * 460, 4, 4);
+      }
+    g.globalAlpha = 1;
+
+    const atem = Math.sin(zeit * 2.2) * 0.012;
+    const hh = 330 * (1 + atem);
+    g.drawImage(held, 1330, 850 - hh, 270, hh);
+
+    for (const l of lichter) {
+      l.t += dt;
+      g.fillStyle = '#5b3a1e';
+      g.fillRect(l.x - 3, l.y, 6, 34);
+      glut(l.x, l.y, 40, '#ffcf6a', 0.9);
+      g.fillStyle = '#ffe9a0';
+      g.beginPath();
+      g.arc(l.x, l.y, 9 + flackern * 60, 0, 7);
+      g.fill();
+    }
+
+    // Nebel zieht über den Boden
+    for (let i = 0; i < 4; i++) {
+      const x = ((i * 620 + zeit * (14 + i * 5)) % 2700) - 400;
+      g.save();
+      g.translate(x, 700 + i * 90);
+      g.scale(1, 0.22);
+      glut(0, 0, 420, '#7f93a8', 0.13);
+      g.restore();
+    }
+
+    const bild = Math.floor(zeit * 6) % 4;
+    g.translate(geist.x, geist.y + 60 + Math.sin(zeit * 2.4) * 12);
+    if (geist.links) g.scale(-1, 1);
+    g.drawImage(figuren, bild * 190, 2 * 170, 190, 170, -108, -165, 190, 170);
+    g.restore();
+  });
+  const nacht = lade(canvas.dataset.dunkel!, neu);
+  const tag = lade(canvas.dataset.hell!, neu);
+  const held = lade(canvas.dataset.held!, neu);
+  const figuren = lade(canvas.dataset.figuren!, neu);
+
+  const hier = (e: MouseEvent): [number, number] => {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left - lage.x) / lage.s, (e.clientY - r.top - lage.y) / lage.s];
+  };
+  abschnitt.addEventListener('pointermove', (e) => (zeiger = hier(e)), { passive: true });
+  abschnitt.addEventListener('pointerleave', () => (zeiger = undefined));
+  // Wer klickt, lässt eine Fackel stehen.
+  abschnitt.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a, button')) return;
+    const [x, y] = hier(e);
+    lichter.push({ x, y, t: steht() ? 1 : 0 });
+    if (lichter.length > 7) lichter.shift();
+    neu();
+  });
+</script>
 <style is:global>
   [data-projekt='suffering'] {
-    --grund: #fff; --tinte: #111; --leiste: #fff; --akzent: #111; --auf-akzent: #fff;
-    --schrift: 'Open Sans Variable', sans-serif;
+    --grund: #030305; --tinte: #ece6da; --leiste: #09070f; --akzent: #ff9a3c; --auf-akzent: #140a04;
+    --schrift: 'Grenze', serif; --titel: 'Grenze Gotisch', serif;
   }
-  #suffering h2 { font-weight: 600; letter-spacing: -0.03em; }
+  #suffering { font-size: 1.25rem; }
+  #suffering .leiste { border-bottom: 2px solid #4b4258; }
+  #suffering .leiste a { font: 700 1.375rem var(--titel); }
+  #suffering canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #suffering .erster { align-items: start; padding-top: calc(var(--hoehe) + clamp(2rem, 9vh, 7rem)); pointer-events: none; }
+  #suffering .text { text-shadow: 0 0 12px #000, 0 2px 4px #000; }
+  #suffering h2 { font-weight: 700; font-size: clamp(3.25rem, 8.5vw, 8.5rem); line-height: 0.88; color: #f4ecd8; }
+  #suffering .bald { color: #ffb45a; }
+  #suffering .satz { font-size: 1.5rem; }
+  #suffering .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #0d0918; border-color: #4b4258; border-radius: 10px; }
+
+  @media screen {
+    /* Der Name glimmt aus dem Dunkel auf. */
+    html.morph:not(.ruhig) #suffering h2 { transition: opacity 1.4s, color 2.4s; }
+    html.morph:not(.ruhig) #suffering:not(.da) h2 { opacity: 0; color: #ff7a1a; transition: opacity 0s 1s, color 0s 1s; }
+  }
+
+  @media (max-width: 700px) { #suffering .leiste a { font-size: 1.0625rem; } }
 </style>
