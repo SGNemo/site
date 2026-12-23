@@ -27,7 +27,7 @@ import Bewegung from '../components/Bewegung.astro';
 
   let t = 0;
   const text = document.querySelector<HTMLElement>('#nichts-tun .text')!;
-  buehne(document.querySelector<HTMLCanvasElement>('#nichts-tun canvas')!, (g, w, h, dt) => {
+  const neu = buehne(document.querySelector<HTMLCanvasElement>('#nichts-tun canvas')!, (g, w, h, dt) => {
     t += dt;
     ruhe += dt;
     glut = max(0, min(1, glut + (ruhe > 0.8 ? dt / 6 : -dt)));
@@ -121,6 +121,7 @@ import Bewegung from '../components/Bewegung.astro';
     }
     g.globalAlpha = 1;
   });
+  document.fonts.ready.then(neu); // Die Schrift kann den Text umbrechen, daran hängt die Größe des Kessels.
 </script>
 <style is:global>
   [data-projekt='nichts-tun'] {
