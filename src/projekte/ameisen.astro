@@ -15,6 +15,7 @@ import sand from '../assets/ameisen/sand.jpg';
 <script>
   import { buehne, steht } from '../bewegung';
   import { ameise } from '../teile/ameise';
+  import { da } from '../teile/bilder';
 
   type Gang = [number, number, number, number, number, number, number, number]; // Bézierkurve
   const canvas = document.querySelector<HTMLCanvasElement>('#ameisen canvas')!;
@@ -154,7 +155,7 @@ import sand from '../assets/ameisen/sand.jpg';
   let zeiger: [number, number] | undefined;
   let licht: [number, number] | undefined;
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (!sand.naturalWidth) return;
+    if (!da(sand)) return;
     zeit += dt;
     if (groesse !== `${canvas.width}x${canvas.height}`) {
       groesse = `${canvas.width}x${canvas.height}`;

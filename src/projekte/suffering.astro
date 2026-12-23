@@ -18,7 +18,7 @@ import figuren from '../assets/suffering/figuren.webp';
 </Abschnitt>
 <script>
   import { buehne, steht } from '../bewegung';
-  import { lade } from '../teile/bilder';
+  import { da, lade } from '../teile/bilder';
   import bogen from '../assets/suffering/figuren.json';
   import ritter from '../assets/suffering/held.json';
   import szene from '../assets/suffering/szene.json';
@@ -36,7 +36,7 @@ import figuren from '../assets/suffering/figuren.webp';
   let lage = { s: 1, x: 0, y: 0 };
 
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (![nacht, tag, held, figuren].every((b) => b.naturalWidth)) return;
+    if (![nacht, tag, held, figuren].every(da)) return;
     zeit += dt;
     const s = Math.max(w / BILD[0], h / BILD[1]);
     lage = { s, x: (w - BILD[0] * s) * (w <= 700 ? 0.6 : 0.5), y: h - BILD[1] * s };

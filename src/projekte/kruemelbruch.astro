@@ -25,6 +25,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   import szene from '../assets/kruemelbruch/welt.json';
   import bogen from '../assets/kruemelbruch/krumel.json';
   import { buehne, steht } from '../bewegung';
+  import { da } from '../teile/bilder';
 
   // Blöcke je 16 px: Gras, dann drei Schichten zu 16 mit je zwölf Erz-Bildern.
   const GRAS = 14;
@@ -203,7 +204,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   }
 
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (!bloecke.naturalWidth || !figuren.naturalWidth || !rund.naturalWidth) return;
+    if (![bloecke, figuren, rund].every(da)) return;
     zeit += dt;
     frisch += dt;
     richteEin(w, h);
@@ -344,7 +345,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   let zeiger: [number, number] | undefined;
   let lauf = 0;
   const neuesDorf = buehne(dorf, (g, w, h, dt) => {
-    if (!figuren.naturalWidth) return;
+    if (!da(figuren)) return;
     lauf += dt;
     const s = Math.max(w / BILD[0], h / BILD[1]); // wie `background-size: cover`
     const links = (w - BILD[0] * s) * (w <= 700 ? 0.38 : 0.5);
