@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { projekte } from '../src/projekte.ts';
-import { LIVE_URL, siteUrl } from '../src/adresse.js';
 
 const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf8');
 
@@ -35,11 +34,4 @@ test('jede Adresse der alten Nemo-Website bleibt erreichbar', () => {
     assert.equal(ziel(p), nemo + p);
   for (const p of ['/es', '/fr', '/pt-br', '/es.html', '/fr.html', '/pt-br.html', '/fr/install']) assert.equal(ziel(p), `${nemo}/en`);
   for (const p of ['/impressum', '/datenschutz']) assert.equal(ziel(p), 'hier');
-});
-
-test('live zeigt die Seite auf sich selbst, Vorschauen auf ihre eigene Adresse', () => {
-  const cf = { CF_PAGES: '1', CF_PAGES_URL: 'https://abc.pages.dev' };
-  assert.equal(siteUrl({ ...cf, CF_PAGES_BRANCH: 'main' }), LIVE_URL);
-  assert.equal(siteUrl({ ...cf, CF_PAGES_BRANCH: 'feat/x' }), cf.CF_PAGES_URL);
-  assert.equal(siteUrl({}), LIVE_URL);
 });

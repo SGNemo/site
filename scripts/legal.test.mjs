@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { provider } from '../src/legal.js';
 
 const alle = { IMPRESSUM_NAME: 'Erika Beispiel', IMPRESSUM_STREET: 'Musterweg 1', IMPRESSUM_POSTCODE_CITY: '12345 Beispielstadt' };
-const live = { CF_PAGES: '1', CF_PAGES_BRANCH: 'main' };
+const live = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main' };
 
 test('live geht die Seite nie mit unvollständigem Impressum', () => {
   assert.throws(() => provider(live), /IMPRESSUM_NAME, IMPRESSUM_STREET, IMPRESSUM_POSTCODE_CITY/);
@@ -12,6 +12,6 @@ test('live geht die Seite nie mit unvollständigem Impressum', () => {
 });
 
 test('Vorschauen und lokale Builds laufen mit Hinweis', () => {
-  assert.match(provider({ CF_PAGES: '1', CF_PAGES_BRANCH: 'feat/x' }).name, /nicht gesetzt/);
+  assert.match(provider({ WORKERS_CI: '1', WORKERS_CI_BRANCH: 'feat/x' }).name, /nicht gesetzt/);
   assert.match(provider({}).name, /nicht gesetzt/);
 });
