@@ -20,7 +20,7 @@ import heldBild from './assets/suffering/held.webp';
 import heldBogen from './assets/suffering/held.json';
 import szene from './assets/suffering/szene.json';
 import { ameise } from './teile/ameise';
-import { lade } from './teile/bilder';
+import { da, lade } from './teile/bilder';
 
 type G = CanvasRenderingContext2D;
 export interface Welt {
@@ -47,7 +47,6 @@ const zufall = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
-const da = (b: HTMLImageElement) => b.naturalWidth > 0;
 const spiegel = (g: G, x: number, y: number, links: boolean, f: () => void) => {
   g.save();
   g.translate(x, y);

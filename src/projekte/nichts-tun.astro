@@ -16,7 +16,7 @@ import diener from '../assets/nichts-tun/diener.webp';
 </Abschnitt>
 <script>
   import { buehne, steht } from '../bewegung';
-  import { lade } from '../teile/bilder';
+  import { da, lade } from '../teile/bilder';
   import bogen from '../assets/nichts-tun/diener.json';
   import topf from '../assets/nichts-tun/kessel.json';
 
@@ -53,7 +53,7 @@ import diener from '../assets/nichts-tun/diener.webp';
   };
 
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (!wiese.naturalWidth || !kessel.naturalWidth || !diener.naturalWidth) return;
+    if (![wiese, kessel, diener].every(da)) return;
     t += dt;
     ruhe += dt;
     verloren -= dt;

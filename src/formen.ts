@@ -1,4 +1,5 @@
 import { tafelEcken, tafelOben } from './tafeln.ts';
+import { da } from './teile/bilder.ts';
 
 /**
  * Wie sich die Seite in ein Projekt verwandelt. `pfad` schneidet das neue Projekt aus (0 = noch nichts zu sehen,
@@ -90,7 +91,7 @@ const bloecke: Form = {
       steine = new Image();
       steine.src = document.querySelector<HTMLElement>('[data-block]')?.dataset.block ?? '';
     }
-    if (!steine.naturalWidth) return;
+    if (!da(steine)) return;
     const { c, spalten, reihen } = raster(w, h);
     g.imageSmoothingEnabled = false;
     for (let y = 0; y < reihen; y++)

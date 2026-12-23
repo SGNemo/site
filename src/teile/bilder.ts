@@ -11,3 +11,6 @@ export function lade(src: string, fertig: () => void) {
   b.decode().then(fertig, () => {});
   return b;
 }
+
+/** Ganz geladen, nicht nur die Maße bekannt: Aus einem halben Bild macht `createPattern` nichts. */
+export const da = (b: HTMLImageElement) => b.complete && b.naturalWidth > 0;
