@@ -136,8 +136,8 @@ import Bewegung from '../components/Bewegung.astro';
     }
     g.globalAlpha = 1;
 
-    // Wer lange genug nichts tut, bekommt Gold aus dem Kessel.
-    if (sieg && gold.length < 70) gold.push({ x: cx + (Math.random() - 0.5) * k, y: rand, vx: (Math.random() - 0.5) * w * 0.5, vy: -h * (0.7 + Math.random() * 0.5), dreh: Math.random() * 6 });
+    // Wer lange genug nichts tut, bekommt Gold aus dem Kessel. Es bleibt unter dem Text.
+    if (sieg && gold.length < 70) gold.push({ x: cx + (Math.random() - 0.5) * k, y: rand, vx: (Math.random() - 0.5) * w * 0.9, vy: -Math.sqrt(2.2 * h * max(40, platz - k * 1.15) * (0.4 + 0.6 * Math.random())), dreh: Math.random() * 6 });
     gold = gold.filter((m) => {
       m.vy += h * 1.1 * dt;
       m.x += m.vx * dt;
@@ -163,6 +163,7 @@ import Bewegung from '../components/Bewegung.astro';
   #nichts-tun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #nichts-tun .erster { align-items: start; justify-items: center; text-align: center; padding-top: calc(var(--hoehe) + min(9vh, 4.625rem)); padding-bottom: 45vh; }
   #nichts-tun h2 { max-width: 11em; font-size: clamp(2.5rem, min(6vw, 11vh), 5.25rem); font-weight: 400; color: #ffd159; margin: 0.5rem 0 0.875rem; }
+  #nichts-tun .satz { margin-inline: auto; }
   #nichts-tun .bald { color: #adffb0; font-weight: 600; }
   #nichts-tun .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #1a142e; border-color: #5fe85a; border-radius: 18px; }
   #nichts-tun .stand { position: absolute; z-index: 2; left: max(5vw, 1.25rem); bottom: 1.25rem; font: 1.25rem/2.75rem var(--titel); color: #adffb0; pointer-events: none; }
