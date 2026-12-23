@@ -1,4 +1,29 @@
 ---
-import Home from '../components/Home.astro';
+import Seite from '../layouts/Seite.astro';
+import Einstieg from '../components/Einstieg.astro';
+import { projekte } from '../projekte';
+
+const dateien = import.meta.glob<{ default: any }>('../projekte/*.astro', { eager: true });
+const abschnitte = projekte.map((p) => {
+  const datei = dateien[`../projekte/${p.id}.astro`];
+  if (!datei) throw new Error(`Für "${p.id}" fehlt src/projekte/${p.id}.astro`);
+  return datei.default;
+});
 ---
-<Home locale="de" />
+<Seite titel="Alles, was ich baue" beschreibung="Apps und Spiele von SGNemo: der Planer Nemo, das Idle-Spiel Krümelbruch und was als Nächstes kommt.">
+  <Einstieg />
+  <main>{abschnitte.map((Projekt) => <Projekt />)}</main>
+</Seite>
+<script>
+  // Alle Leisten liegen übereinander, sichtbar ist nur die des Abschnitts oben am Rand. Nur sie soll per Tastatur
+  // und Vorleser erreichbar sein.
+  const leisten = [...document.querySelectorAll<HTMLElement>('.leiste')];
+  const lage = () => {
+    const mitte = leisten[0].offsetHeight / 2;
+    const oben = Math.max(0, leisten.findLastIndex((l) => l.parentElement!.getBoundingClientRect().top <= mitte));
+    leisten.forEach((l, i) => (l.inert = i !== oben));
+  };
+  addEventListener('scroll', lage, { passive: true });
+  addEventListener('resize', lage);
+  lage();
+</script>

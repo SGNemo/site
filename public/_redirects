@@ -1,0 +1,34 @@
+# Die Nemo-Website lag bis zum Umzug unter dieser Adresse. Ihre Seiten bleiben erreichbar, auch aus alten
+# App-Versionen und Release-Texten. /impressum und /datenschutz hat die Hauptseite selbst.
+/module https://nemo.nemo-adhd-helper.online/module 301
+/module/ https://nemo.nemo-adhd-helper.online/module 301
+/module.html https://nemo.nemo-adhd-helper.online/module 301
+/daten https://nemo.nemo-adhd-helper.online/daten 301
+/daten/ https://nemo.nemo-adhd-helper.online/daten 301
+/daten.html https://nemo.nemo-adhd-helper.online/daten 301
+/install https://nemo.nemo-adhd-helper.online/install 301
+/install/ https://nemo.nemo-adhd-helper.online/install 301
+/install.html https://nemo.nemo-adhd-helper.online/install 301
+/unterstuetzen https://nemo.nemo-adhd-helper.online/unterstuetzen 301
+/unterstuetzen/ https://nemo.nemo-adhd-helper.online/unterstuetzen 301
+/unterstuetzen.html https://nemo.nemo-adhd-helper.online/unterstuetzen 301
+/en https://nemo.nemo-adhd-helper.online/en 301
+/en.html https://nemo.nemo-adhd-helper.online/en 301
+/en/* https://nemo.nemo-adhd-helper.online/en/:splat 301
+# Schon vorher eingefrorene Sprachen
+/es https://nemo.nemo-adhd-helper.online/en 301
+/es.html https://nemo.nemo-adhd-helper.online/en 301
+/es/* https://nemo.nemo-adhd-helper.online/en 301
+/fr https://nemo.nemo-adhd-helper.online/en 301
+/fr.html https://nemo.nemo-adhd-helper.online/en 301
+/fr/* https://nemo.nemo-adhd-helper.online/en 301
+/pt-br https://nemo.nemo-adhd-helper.online/en 301
+/pt-br.html https://nemo.nemo-adhd-helper.online/en 301
+/pt-br/* https://nemo.nemo-adhd-helper.online/en 301
+# Dateien, auf die geteilte Links, Suchmaschinen und Lesezeichen noch zeigen
+/og-image.png https://nemo.nemo-adhd-helper.online/og-image.png 301
+/apple-touch-icon.png https://nemo.nemo-adhd-helper.online/apple-touch-icon.png 301
+/favicon.ico /favicon.svg 301
+/brand/* https://nemo.nemo-adhd-helper.online/brand/:splat 301
+/sitemap-index.xml https://nemo.nemo-adhd-helper.online/sitemap-index.xml 301
+/sitemap-0.xml https://nemo.nemo-adhd-helper.online/sitemap-0.xml 301

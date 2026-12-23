@@ -1,0 +1,13 @@
+---
+// Erdfarben: Sand aus AntsEverywhere (Rohdaten/Texturen)
+import '@fontsource/spectral/latin-500.css';
+import Abschnitt from '../components/Abschnitt.astro';
+---
+<Abschnitt id="ameisen" />
+<style is:global>
+  [data-projekt='ameisen'] {
+    --grund: #3d2716; --tinte: #f6ead8; --leiste: #1f130a; --akzent: #7d5836; --auf-akzent: #fff;
+    --schrift: 'Spectral', serif;
+  }
+  #ameisen, #ameisen h2, .tor[data-projekt='ameisen'] .name { font-weight: 500; }
+</style>

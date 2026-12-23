@@ -1,0 +1,16 @@
+---
+// Farben: Do-nothing-and-still-Win/scripts/hud.gd und scripts/world.gd
+import '@fontsource/lilita-one/latin-400.css';
+import Abschnitt from '../components/Abschnitt.astro';
+---
+<Abschnitt id="nichts-tun" />
+<style is:global>
+  [data-projekt='nichts-tun'] {
+    --grund: #120d1f; --tinte: #edebff; --leiste: #1a142e; --akzent: #5fe85a; --auf-akzent: #120d1f;
+    --schrift: 'Open Sans Variable', sans-serif; --titel: 'Lilita One', sans-serif;
+  }
+  #nichts-tun .erster { text-align: center; justify-items: center; }
+  #nichts-tun h2 { font-weight: 400; color: #ffd159; max-width: 11em; }
+  #nichts-tun .bald { color: #adffb0; font-weight: 600; }
+  .tor[data-projekt='nichts-tun'] .name { color: #ffd159; }
+</style>

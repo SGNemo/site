@@ -1,0 +1,13 @@
+---
+// Stimmung noch offen: Teaser ohne eigenen Stil.
+import Abschnitt from '../components/Abschnitt.astro';
+---
+<Abschnitt id="suffering" />
+<style is:global>
+  [data-projekt='suffering'] {
+    --grund: #fff; --tinte: #111; --leiste: #fff; --akzent: #111; --auf-akzent: #fff;
+    --schrift: 'Open Sans Variable', sans-serif;
+  }
+  #suffering h2 { font-weight: 600; letter-spacing: -0.03em; }
+  .tor[data-projekt='suffering'] { box-shadow: inset 1px 1px #111; }
+</style>
