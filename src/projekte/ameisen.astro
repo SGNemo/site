@@ -13,7 +13,7 @@ import sand from '../assets/ameisen/sand.jpg';
   </Fragment>
 </Abschnitt>
 <script>
-  import { buehne } from '../bewegung';
+  import { buehne, steht } from '../bewegung';
 
   type Gang = [number, number, number, number, number, number, number, number]; // Bézierkurve
   const canvas = document.querySelector<HTMLCanvasElement>('#ameisen canvas')!;
@@ -27,6 +27,55 @@ import sand from '../assets/ameisen/sand.jpg';
 
   let bau: HTMLCanvasElement | undefined; // Sand, Gänge und Brut, einmal je Größe gemalt
   let gaenge: Gang[] = [];
+  let kammern: number[][] = [];
+
+  // Wo man hintippt, liegt ein Korn. Die Ameisen graben sich vom nächsten Gang dorthin durch und tragen es ab.
+  interface Grabung { ax: number; ay: number; mx: number; my: number; bx: number; by: number; weit: number; laenge: number }
+  let grabungen: Grabung[] = [];
+  const HOHL = '#3d2716';
+  const ort = (q: Grabung, v: number): [number, number] => {
+    const i = 1 - v;
+    return [i * i * q.ax + 2 * i * v * q.mx + v * v * q.bx, i * i * q.ay + 2 * i * v * q.my + v * v * q.by];
+  };
+  const aufGang = (q: Gang, v: number, a: 0 | 1) => {
+    const i = 1 - v;
+    return i ** 3 * q[a] + 3 * i * i * v * q[a + 2] + 3 * i * v * v * q[a + 4] + v ** 3 * q[a + 6];
+  };
+  function lege(x: number, y: number) {
+    if (kammern.some(([kx, ky, a, b]) => ((x - kx) / a) ** 2 + ((y - ky) / b) ** 2 < 1.1)) return;
+    let nah = Infinity;
+    let ax = 0;
+    let ay = 0;
+    const pruefe = (px: number, py: number) => {
+      const d = Math.hypot(px - x, py - y);
+      if (d < nah) [nah, ax, ay] = [d, px, py];
+    };
+    for (const q of gaenge) for (let v = 0; v <= 1; v += 0.04) pruefe(aufGang(q, v, 0), aufGang(q, v, 1));
+    for (const q of grabungen) for (let v = 0; v <= q.weit; v += 0.1) pruefe(...ort(q, v));
+    if (nah < 34) return;
+    const bogen = (Math.random() - 0.5) * 0.6;
+    grabungen.push({ ax, ay, mx: (ax + x) / 2 - (y - ay) * bogen, my: (ay + y) / 2 + (x - ax) * bogen, bx: x, by: y, weit: 0, laenge: nah });
+    if (grabungen.length > 9) grabungen.shift();
+  }
+
+  /** Gräbt ein Stück weiter, direkt in das fertige Bild vom Bau. */
+  function grabeWeiter(q: Grabung, dt: number) {
+    const g = bau!.getContext('2d')!;
+    const vorher = q.weit;
+    q.weit = Math.min(1, q.weit + (dt * 70) / q.laenge);
+    const [x, y] = ort(q, q.weit);
+    const kreis = (px: number, py: number, r: number, farbe: string) => {
+      g.fillStyle = farbe;
+      g.beginPath();
+      g.arc(px, py, r, 0, 7);
+      g.fill();
+    };
+    const r = 12 + 2 * zufall(Math.floor(q.weit * q.laenge * 0.2));
+    kreis(x, y, r + 5, 'rgba(20,10,4,.12)');
+    for (let v = Math.max(0, vorher - 24 / q.laenge); v < q.weit; v += 4 / q.laenge) kreis(...ort(q, v), 12, HOHL);
+    kreis(x, y, r, HOHL);
+    if (q.weit === 1) kreis(x, y, 21, HOHL);
+  }
 
   function grabe(w: number, h: number, dichte: number) {
     const c = document.createElement('canvas');
@@ -59,7 +108,7 @@ import sand from '../assets/ameisen/sand.jpg';
           [w * 0.63, h * 0.42, w * 0.68, h * 0.6, w * 0.8, h * 0.5, w * 0.84, h * 0.66],
           [w * 0.84, h * 0.66, w * 0.8, h * 0.85, w * 0.62, h * 0.72, w * 0.58, h * 0.84],
         ];
-    const kammern = schmal
+    kammern = schmal
       ? [[cx, cy, w * 0.58, h * 0.22], [w * 0.7, h * 0.84, 84, 34]]
       : [[cx, cy, 300, h * 0.28], [w * 0.84, h * 0.66, 110, 56], [w * 0.58, h * 0.85, 120, 48]];
     const hohl = (farbe: string, breite: number, versatz: number) => {
@@ -86,7 +135,7 @@ import sand from '../assets/ameisen/sand.jpg';
       g.restore();
     };
     hohl('rgba(20,10,4,.5)', 44, 0);
-    hohl('#3d2716', 32, 3);
+    hohl(HOHL, 32, 3);
     const [bx, by] = kammern[1];
     g.fillStyle = '#e9d8b8';
     for (let k = 0; k < 11; k++) {
@@ -134,22 +183,49 @@ import sand from '../assets/ameisen/sand.jpg';
 
   let zeit = 0;
   let groesse = '';
+  let allein = 3;
+  let zeiger: [number, number] | undefined;
+  let licht: [number, number] | undefined;
   const neu = buehne(canvas, (g, w, h, dt) => {
     if (!sand.naturalWidth) return;
     zeit += dt;
     if (groesse !== `${canvas.width}x${canvas.height}`) {
       groesse = `${canvas.width}x${canvas.height}`;
       bau = grabe(w, h, canvas.width / w);
+      grabungen = [];
     }
+    // Rührt niemand etwas an, graben sie ab und zu von selbst.
+    if (!steht() && (allein += dt) > 5 && grabungen.length < 5) {
+      allein = 0;
+      lege(w * (0.1 + 0.85 * Math.random()), h * (0.15 + 0.75 * Math.random()));
+    }
+    for (const q of grabungen) if (q.weit < 1) grabeWeiter(q, dt);
     g.drawImage(bau!, 0, 0, w, h);
+    grabungen.forEach((q, s) => {
+      const korn = (x: number, y: number) => {
+        g.fillStyle = '#f0d9a4';
+        g.beginPath();
+        g.ellipse(x, y, 5, 3.6, s, 0, 7);
+        g.fill();
+      };
+      for (let k = 0; k < 5; k++) if (q.weit < 1 || (zeit * 0.3 + k / 5) % 1 < 0.9) korn(q.bx + (k - 2) * 5, q.by + (k % 2) * 6 - 2);
+      for (let k = 0; k < 3; k++) {
+        // Hin leer, zurück mit einem Korn. Solange gegraben wird, nur bis zur Wand.
+        const l = ((zeit * 55) / q.laenge / 2 + k / 3) % 1;
+        const hin = l < 0.5;
+        const u = (hin ? l * 2 : 2 - l * 2) * q.weit;
+        const [x, y] = ort(q, u);
+        const [vx, vy] = ort(q, u + (hin ? 0.02 : -0.02));
+        const richtung = Math.atan2(vy - y, vx - x);
+        ameise(g, x + Math.sin(richtung) * 4, y - Math.cos(richtung) * 4, richtung, zeit + k);
+        if (!hin && q.weit === 1) korn(x + Math.cos(richtung) * 13, y + Math.sin(richtung) * 13 - 3);
+      }
+    });
     for (let k = 0; k < (w <= 700 ? 10 : 24); k++) {
       const q = gaenge[k % gaenge.length];
       const hin = k % 3 !== 0;
       const l = (zeit * 0.035 * (1 + zufall(k) * 0.5) + zufall(k + 4)) % 1;
-      const punkt = (v: number, a: 0 | 1) => {
-        const i = 1 - v;
-        return i ** 3 * q[a] + 3 * i * i * v * q[a + 2] + 3 * i * v * v * q[a + 4] + v ** 3 * q[a + 6];
-      };
+      const punkt = (v: number, a: 0 | 1) => aufGang(q, v, a);
       const u = hin ? l : 1 - l;
       const vor = u + (hin ? 0.01 : -0.01);
       const x = punkt(u, 0);
@@ -158,6 +234,29 @@ import sand from '../assets/ameisen/sand.jpg';
       const spur = (zufall(k + 8) - 0.5) * 14;
       ameise(g, x - Math.sin(richtung) * spur, y + Math.cos(richtung) * spur, richtung, zeit + k);
     }
+    // Dunkel ist es da unten. Das Licht folgt dem Zeiger, sonst liegt es auf der Brut.
+    if (!steht()) {
+      const [zx, zy] = zeiger ?? [kammern[1][0], kammern[1][1]];
+      licht ??= [zx, zy];
+      licht = [licht[0] + (zx - licht[0]) * Math.min(1, dt * 5), licht[1] + (zy - licht[1]) * Math.min(1, dt * 5)];
+      const r = Math.max(260, w * 0.3);
+      const v = g.createRadialGradient(...licht, r * 0.15, ...licht, r);
+      v.addColorStop(0, 'rgba(12,6,2,0)');
+      v.addColorStop(1, 'rgba(12,6,2,.5)');
+      g.fillStyle = v;
+      g.fillRect(0, 0, w, h);
+    }
+  });
+  const hier = (e: PointerEvent | MouseEvent): [number, number] => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const abschnitt = document.querySelector<HTMLElement>('#ameisen')!;
+  abschnitt.addEventListener('pointermove', (e) => (zeiger = hier(e)), { passive: true });
+  abschnitt.addEventListener('click', (e) => {
+    if (steht() || (e.target as Element).closest('a, button')) return;
+    allein = 0;
+    lege(...hier(e));
   });
   sand.addEventListener('load', neu);
 </script>
@@ -175,6 +274,11 @@ import sand from '../assets/ameisen/sand.jpg';
   #ameisen h2 { font-size: clamp(2.125rem, 4.4vw, 3.75rem); font-weight: 500; }
   #ameisen .bald { font-size: 1.25rem; font-style: italic; color: #e6c79c; }
   #ameisen .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #1f130a; border-color: #7d5836; border-radius: 1.5rem; }
+
+  /* Der Name wird freigegraben. */
+  html.morph #ameisen :is(h2, .satz) { transition: clip-path 1.1s ease-out 0.1s; clip-path: inset(-10% -5%); }
+  html.morph #ameisen .satz { transition-delay: 0.6s; }
+  html.morph #ameisen:not(.da) :is(h2, .satz) { transition: clip-path 0s 1s; clip-path: inset(-10% 105% -10% -5%); }
 
   @media (max-width: 700px) { #ameisen .leiste a { font-size: 0.875rem; } }
 </style>

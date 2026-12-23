@@ -5,121 +5,256 @@ import '@fontsource/silkscreen/latin-400.css';
 import Abschnitt from '../components/Abschnitt.astro';
 import Bewegung from '../components/Bewegung.astro';
 import block from '../assets/kruemelbruch/block.png';
+import kugeln from '../assets/kruemelbruch/kugeln.png';
 import krumel from '../assets/kruemelbruch/krumel.png';
 ---
 <Abschnitt id="kruemelbruch">
-  <div slot="bild" class="welt"></div>
-  <Fragment slot="titel"><span class="vorlesen">Krümelbruch</span><span aria-hidden="true">Krümel</span><span aria-hidden="true">bruch</span></Fragment>
+  <div slot="bild" class="welt"><canvas class="dorf" data-krumel={krumel.src} aria-hidden="true"></canvas></div>
+  <Fragment slot="titel"><span class="vorlesen">Krümelbruch</span>{['Krümel', 'bruch'].map((w) => <span class="wort" aria-hidden="true">{[...w].map((b) => <i>{b}</i>)}</span>)}</Fragment>
   <p slot="zusatz" class="ohne">Läuft im Browser, ohne Installation.</p>
   <div class="graben">
-    <canvas data-block={block.src} data-krumel={krumel.src} aria-hidden="true"></canvas>
+    <canvas data-block={block.src} data-krumel={krumel.src} data-kugeln={kugeln.src} aria-hidden="true"></canvas>
     <div class="tafel">
       <p>Ein Schwarm Krümel gräbt sich durch einen riesigen Würfel. Du schaust zu und klickst ab und zu rein.</p>
       <p class="knoepfe"><button type="button" class="knopf haupt mitgraben">Mitgraben</button><Bewegung /></p>
-      <p class="erz">Erz: <b>0</b></p>
     </div>
+    <p class="erz">Erz: <b>0</b></p>
   </div>
 </Abschnitt>
 <script>
   import { buehne, steht } from '../bewegung';
 
-  // Bilder je 16 px in den beiden Streifen: Gras, dann drei Schichten zu 16 mit je zwölf Erz-Bildern.
+  // Blöcke je 16 px: Gras, dann drei Schichten zu 16 mit je zwölf Erz-Bildern.
   const GRAS = 14;
   const schicht = (tiefe: number) => (tiefe < 3 ? 0 : tiefe < 6 ? 1 : 2);
   const ERZ = [62, 74, 86, 98, 110, 122]; // Kohle, Kupfer, Eisen, Türkis, Gold, Smaragd
-  const TIEFSTE = 6;
+  const REIHEN = 8;
+  // Krümel: je Zeile eine Art, darin 6 Bilder Graben, 6 Laufen, 2 Jubeln.
+  const ARTEN = 6;
+  const FACH = [1, 3, 1, 5, 1, 3, 1, 10]; // so viel mal zählt eine Kugel, die hier landet
   const zufall = (n: number) => {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
-
-  const graben = document.querySelector<HTMLElement>('#kruemelbruch .graben')!;
-  const canvas = graben.querySelector('canvas')!;
-  const zaehler = graben.querySelector('.erz b')!;
   const lade = (src: string) => {
     const b = new Image();
     b.src = src;
-    b.decode().then(() => neu(), () => {});
+    b.decode().then(() => (neu(), neuesDorf()), () => {});
     return b;
   };
 
+  const graben = document.querySelector<HTMLElement>('#kruemelbruch .graben')!;
+  const canvas = graben.querySelector('canvas')!;
+  const tafel = graben.querySelector<HTMLElement>('.tafel')!;
+  const zaehler = graben.querySelector('.erz b')!;
+
+  interface Krumel { x: number; y: number; ziel: number; warte: number; takt: number; jubel: number; art: number }
+  interface Kugel { x: number; y: number; vx: number; vy: number; art: number; wert: number }
+
   let feld = 1; // Saat, zählt mit jedem leeren Feld weiter
+  let frisch = 9; // Sekunden, seit das Feld nachgerutscht ist
   let spalten = 0;
   let mass = 48;
-  let boden = 0;
+  let boden = 0; // Oberkante des Feldes
+  let brett = 0; // Oberkante des Nagelbretts
+  let unten = 0; // Oberkante der Fächer
+  let breit = 0;
+  let zeit = 0;
   let erz = 0;
   let tief: number[] = [];
+  let krumel: Krumel[] = [];
+  let kugeln: Kugel[] = [];
+  let naegel: { x: number; y: number; art: number; hell: number }[] = [];
+  let genagelt = ''; // Maße, für die das Nagelbrett gerade steht
+  let blitz: number[] = []; // je Fach, wie hell es noch leuchtet
   let stuecke: { x: number; y: number; vx: number; vy: number; t: number; b: number }[] = [];
-  const krumel = Array.from({ length: 6 }, (_, i) => ({ x: -1, y: 0, ziel: 0, warte: i * 0.4, takt: i }));
+  let zahlen: { x: number; y: number; t: number; text: string; gross: boolean }[] = [];
 
   const hoehe = (k: number) => Math.floor(zufall(k + feld * 40) * 2.4);
+  const leer = (k: number) => !(hoehe(k) + tief[k] < REIHEN);
   const erzBild = (k: number, r: number) => {
     const n = zufall(k * 9 + r * 3 + feld * 71);
     if (n < 0.84) return -1;
-    const arten = [[0], [1], [2, 3, 5]][schicht(r)];
+    const arten = [[0], [1], [2, 3, 5, 4]][schicht(r)];
     return ERZ[arten[Math.floor(n * 1000) % arten.length]] + (Math.floor(n * 1e5) % 12);
   };
+  const blockBild = (k: number, r: number) => {
+    if (r === hoehe(k)) return Math.floor(zufall(k + feld) * GRAS);
+    const e = erzBild(k, r);
+    return e >= 0 ? e : GRAS + schicht(r) * 16 + Math.floor(zufall(k * 5 + r) * 16);
+  };
 
-  /** Der oberste Block der Spalte bricht. */
+  function verdiene(n: number) {
+    erz += n;
+    zaehler.textContent = erz.toLocaleString('de-DE');
+  }
+
+  /** Der oberste Block der Spalte bricht und fällt als Kugel aufs Nagelbrett. */
   function brich(k: number) {
-    if (!(tief[k] < TIEFSTE)) return;
+    if (k < 0 || k >= spalten || leer(k)) return;
     const r = hoehe(k) + tief[k];
-    const b = r === hoehe(k) ? 0 : Math.max(erzBild(k, r), GRAS + schicht(r) * 16);
-    if (b >= ERZ[0]) zaehler.textContent = String(++erz);
+    const b = blockBild(k, r);
+    const e = b >= ERZ[0] ? Math.floor((b - ERZ[0]) / 12) : -1;
+    const wert = e < 0 ? 1 : 5;
     tief[k]++;
-    if (!steht())
+    if (steht() || kugeln.length > 60) verdiene(wert);
+    else {
       for (let i = 0; i < 6; i++)
         stuecke.push({ x: (k + 0.2 + i * 0.1) * mass, y: boden + (r + 0.4) * mass, vx: (i - 2.5) * 40, vy: -120 - 40 * (i % 3), t: 0, b });
-    if (tief.every((t) => t >= TIEFSTE)) {
+      wirf((k + 0.5) * mass, boden + (r + 0.5) * mass, e < 0 ? (r === hoehe(k) ? 0 : 1 + schicht(r)) : 4 + e, wert);
+    }
+    if (tief.every((_, i) => leer(i))) {
       feld++;
       tief.fill(0);
+      frisch = 0;
     }
+  }
+  const wirf = (x: number, y: number, art: number, wert: number) => kugeln.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -170, art, wert });
+
+  function richteEin(w: number, h: number) {
+    mass = w < 700 ? 32 : 48;
+    boden = tafel.offsetTop + tafel.offsetHeight + mass * 2;
+    brett = boden + REIHEN * mass + 14;
+    unten = h - mass * 1.5;
+    if (breit === w && spalten) return;
+    breit = w;
+    spalten = Math.ceil(w / mass);
+    tief = Array.from({ length: spalten }, (_, k) => tief[k] ?? 0);
+    const anzahl = Math.min(14, Math.round(spalten / 2.2));
+    krumel = Array.from({ length: anzahl }, (_, i) => {
+      const x = Math.floor(((i + 0.5) * spalten) / anzahl);
+      return { x, y: hoehe(x), ziel: x, warte: i * 0.23, takt: i * 3, jubel: 0, art: i % ARTEN };
+    });
+  }
+  function nagle(w: number) {
+    const ab = mass * 1.25;
+    const reihen = Math.max(3, Math.floor((unten - brett - mass * 1.6) / ab));
+    const plan = `${w} ${brett} ${unten}`;
+    if (plan === genagelt) return;
+    genagelt = plan;
+    naegel = [];
+    for (let r = 0; r < reihen; r++)
+      for (let x = r % 2 ? ab / 2 : 0; x < w + ab / 2; x += ab) {
+        const n = zufall(x * 3.7 + r * 17);
+        naegel.push({ x, y: Math.round(brett + mass + r * ab), art: n > 0.94 ? 4 : n > 0.84 ? 2 : 0, hell: 0 });
+      }
+    blitz = [];
+  }
+
+  function rolle(q: Kugel, dt: number, fach: number) {
+    const rk = mass / 5;
+    q.vy = Math.min(560, q.vy + 900 * dt);
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+    if (q.x < rk || q.x > breit - rk) {
+      q.x = Math.max(rk, Math.min(breit - rk, q.x));
+      q.vx *= -0.6;
+    }
+    if (q.y > unten + mass * 0.5) {
+      const i = Math.floor(q.x / fach);
+      const mal = FACH[i % FACH.length];
+      const plus = q.wert * mal;
+      verdiene(plus);
+      blitz[i] = 1;
+      zahlen.push({ x: (i + 0.5) * fach, y: unten - 6, t: 0, text: `+${plus}`, gross: mal > 4 });
+      if (mal === 10) for (const k of krumel) k.jubel = 1.4;
+      return false;
+    }
+    if (q.y < brett) return true;
+    for (const n of naegel) {
+      const dx = q.x - n.x;
+      const dy = q.y - n.y;
+      const nah = rk + mass / 9;
+      const d = Math.hypot(dx, dy);
+      if (d >= nah) continue;
+      const nx = d ? dx / d : 0;
+      const ny = d ? dy / d : -1;
+      q.x = n.x + nx * nah;
+      q.y = n.y + ny * nah;
+      const v = q.vx * nx + q.vy * ny;
+      if (v < 0) {
+        q.vx -= 1.5 * v * nx;
+        q.vy -= 1.5 * v * ny;
+        q.vx += (Math.random() - 0.5) * 70;
+      }
+      if (!n.hell && n.art) {
+        q.wert += n.art === 4 ? 5 : 1;
+        if (n.art === 4) zahlen.push({ x: n.x, y: n.y - 8, t: 0, text: '+5', gross: false });
+      }
+      n.hell = 0.35;
+    }
+    return true;
   }
 
   const bloecke = lade(canvas.dataset.block!);
   const figuren = lade(canvas.dataset.krumel!);
+  const rund = lade(canvas.dataset.kugeln!);
+
+  function figur(g: CanvasRenderingContext2D, bild: number, art: number, x: number, fuss: number, m: number, links: boolean) {
+    g.save();
+    g.translate(Math.round(x), Math.round(fuss));
+    if (links) g.scale(-1, 1);
+    g.drawImage(figuren, bild * 16, art * 16, 16, 16, -m / 2, -m, m, m);
+    g.restore();
+  }
+
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (!bloecke.naturalWidth || !figuren.naturalWidth) return;
-    mass = w < 700 ? 32 : 48;
-    boden = Math.floor(h * 0.42);
-    if (spalten !== Math.ceil(w / mass)) {
-      spalten = Math.ceil(w / mass);
-      tief = Array.from({ length: spalten }, (_, k) => tief[k] ?? 0);
-      krumel.forEach((q, i) => (q.x = q.ziel = Math.floor(((i + 0.5) * spalten) / krumel.length)));
-      krumel.forEach((q) => (q.y = hoehe(q.x)));
-    }
+    if (!bloecke.naturalWidth || !figuren.naturalWidth || !rund.naturalWidth) return;
+    zeit += dt;
+    frisch += dt;
+    richteEin(w, h);
+    nagle(w);
     g.imageSmoothingEnabled = false;
-    for (let k = 0; k < spalten; k++)
-      for (let r = hoehe(k) + tief[k]; boden + r * mass < h; r++) {
-        const e = erzBild(k, r);
-        const b = r === hoehe(k) ? Math.floor(zufall(k + feld) * GRAS) : e >= 0 ? e : GRAS + schicht(r) * 16 + Math.floor(zufall(k * 5 + r) * 16);
-        g.drawImage(bloecke, b * 16, 0, 16, 16, k * mass, boden + r * mass, mass, mass);
-      }
+    const px = mass / 16;
+    const fach = w / Math.max(4, Math.round(w / (mass * 2.5)));
+
+    // Halle hinter dem Nagelbrett, in Stufen wie im Spiel
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = `rgba(74, 44, 122, ${0.42 - i * 0.05})`;
+      g.fillRect(0, brett + (i * (h - brett)) / 6, w, (h - brett) / 6 + 1);
+    }
+
+    for (let k = 0; k < spalten; k++) {
+      // Ein neues Feld rutscht Spalte für Spalte von oben nach.
+      const fall = steht() ? 0 : Math.max(0, 1 - (frisch - k * 0.02) * 2);
+      if (fall >= 1) continue;
+      g.globalAlpha = 1 - fall;
+      for (let r = hoehe(k) + tief[k]; r < REIHEN; r++) g.drawImage(bloecke, blockBild(k, r) * 16, 0, 16, 16, k * mass, boden + r * mass - Math.round(fall * fall * 60) * px, mass, mass);
+    }
+    g.globalAlpha = 1;
+
+    // Balken, auf dem das Feld liegt, mit Lücken für die Kugeln
+    g.fillStyle = '#1a0d14';
+    g.fillRect(0, brett - 14, w, 14);
+    g.fillStyle = '#8a5530';
+    for (let x = 0; x < w; x += mass) g.fillRect(x + px, brett - 14 + px, mass - px * 4, 14 - px * 2);
+    g.fillStyle = '#c98a4b';
+    for (let x = 0; x < w; x += mass) g.fillRect(x + px, brett - 14 + px, mass - px * 4, px);
+
     for (const q of krumel) {
       q.takt += dt * 10;
+      q.jubel -= dt;
       const geht = Math.abs(q.ziel - q.x) > 0.05;
       const links = q.ziel < q.x;
-      if (geht) q.x += Math.sign(q.ziel - q.x) * Math.min(dt * 1.6, Math.abs(q.ziel - q.x));
+      if (q.jubel > 0) q.warte = 0.3;
+      else if (geht) q.x += Math.sign(q.ziel - q.x) * Math.min(dt * 2.4, Math.abs(q.ziel - q.x));
       else if ((q.warte -= dt) < 0) {
-        q.warte = 1.6 + zufall(q.takt);
+        q.warte = 0.9 + zufall(q.takt) * 0.8;
         brich(q.ziel);
-        // Nach ein paar Blöcken weiter zu einer flacheren Spalte in der Nähe
-        if (tief[q.ziel] >= TIEFSTE || zufall(q.takt + 5) < 0.4) {
+        // Nach ein paar Blöcken weiter zu einer anderen Spalte in der Nähe
+        if (leer(q.ziel) || zufall(q.takt + 5) < 0.4) {
           let z = Math.floor(q.ziel + (zufall(q.takt + 9) - 0.5) * 12);
           z = Math.max(0, Math.min(spalten - 1, z));
-          for (let i = 0; i < spalten && tief[z] >= TIEFSTE; i++) z = (z + 1) % spalten;
+          for (let i = 0; i < spalten && leer(z); i++) z = (z + 1) % spalten;
           q.ziel = z;
         }
       }
       const spalte = Math.round(q.x);
       const grund = hoehe(spalte) + tief[spalte];
       q.y = steht() ? grund : q.y + (grund - q.y) * Math.min(1, dt * 12);
-      const f = (geht ? 6 : 0) + (Math.floor(q.takt) % 6);
-      g.save();
-      g.translate(Math.round((q.x + 0.5) * mass), Math.round(boden + (q.y - 1) * mass + 2));
-      if (geht && links) g.scale(-1, 1);
-      g.drawImage(figuren, f * 16, 0, 16, 16, -mass / 2, 0, mass, mass);
-      g.restore();
+      const takt = Math.floor(q.takt);
+      const hopp = q.jubel > 0 ? Math.abs(Math.sin(q.takt * 0.8)) * mass * 0.4 : 0;
+      figur(g, q.jubel > 0 ? 12 + (takt % 2) : (geht ? 6 : 0) + (takt % 6), q.art, (q.x + 0.5) * mass, boden + q.y * mass + 2 - hopp, mass, geht && links);
     }
     for (const s of stuecke) {
       s.t += dt;
@@ -129,17 +264,122 @@ import krumel from '../assets/kruemelbruch/krumel.png';
       g.drawImage(bloecke, s.b * 16 + 5, 5, 4, 4, s.x, s.y, mass / 5, mass / 5);
     }
     stuecke = stuecke.filter((s) => s.t < 0.9);
+
+    for (const n of naegel) {
+      n.hell = Math.max(0, n.hell - dt);
+      const m = 6 * px * 0.8;
+      if (n.hell) {
+        g.fillStyle = 'rgba(255, 224, 154, 0.25)';
+        g.fillRect(n.x - m, n.y - m, 2 * m, 2 * m);
+      }
+      g.drawImage(rund, (10 + n.art + (n.hell ? 1 : 0)) * 8, 0, 6, 6, n.x - m / 2, n.y - m / 2, m, m);
+    }
+
+    g.textAlign = 'center';
+    for (let i = 0; i * fach < w - 1; i++) {
+      const mal = FACH[i % FACH.length];
+      const licht = (blitz[i] = Math.max(0, (blitz[i] ?? 0) - dt * 2.5));
+      const farbe = mal === 10 ? '#ff9ad8' : mal === 5 ? '#ffd166' : mal === 3 ? '#5ae0ff' : '#a58ad0';
+      g.fillStyle = '#150d24';
+      g.fillRect(i * fach, unten, fach, h - unten);
+      g.fillStyle = farbe;
+      g.globalAlpha = 0.16 + 0.6 * licht + (mal === 10 ? 0.08 + 0.08 * Math.sin(zeit * 3) : 0);
+      g.fillRect(i * fach, unten, fach, h - unten);
+      g.globalAlpha = 1;
+      g.fillRect(i * fach, unten, fach, px * 1.5);
+      g.fillStyle = '#5a3796';
+      g.fillRect(i * fach - px * 1.5, unten - mass * 0.4, px * 3, h);
+      g.fillStyle = licht > 0.5 ? '#1a1226' : farbe;
+      g.font = `${mass * 0.5}px Silkscreen, monospace`;
+      g.fillText(`×${mal}`, (i + 0.5) * fach, unten + mass * 0.95 + licht * 5);
+    }
+
+    const teile = Math.max(1, Math.ceil(dt / 0.012));
+    kugeln = kugeln.filter((q) => {
+      for (let i = 0; i < teile; i++) if (!rolle(q, dt / teile, fach)) return false;
+      const m = mass / 2.5;
+      g.drawImage(rund, q.art * 8, 0, 8, 8, Math.round(q.x - m / 2), Math.round(q.y - m / 2), m, m);
+      return true;
+    });
+
+    for (const z of zahlen) {
+      z.t += dt;
+      g.globalAlpha = Math.min(1, 3 - z.t * 3);
+      g.font = `${mass * (z.gross ? 0.75 : 0.42)}px Silkscreen, monospace`;
+      const y = Math.round(z.y - z.t * 46);
+      g.fillStyle = '#0b0714';
+      g.fillText(z.text, z.x + px, y + px);
+      g.fillStyle = z.gross ? '#ffd166' : '#efe6ff';
+      g.fillText(z.text, z.x, y);
+    }
+    g.globalAlpha = 1;
+    zahlen = zahlen.filter((z) => z.t < 1);
   });
 
+  // Im Feld bricht ein Block, auf dem Nagelbrett fällt eine Kugel.
   canvas.addEventListener('click', (e) => {
-    brich(Math.floor(e.offsetX / mass));
+    if (e.offsetY < brett) brich(Math.floor(e.offsetX / mass));
+    else if (!steht() && kugeln.length < 60) wirf(e.offsetX, Math.min(e.offsetY, unten - mass), 8, 5);
     neu();
   });
   graben.querySelector('.mitgraben')!.addEventListener('click', () => {
-    const offen = tief.flatMap((t, k) => (t < TIEFSTE ? [k] : []));
-    brich(offen[Math.floor(Math.random() * offen.length)]);
+    const offen = tief.flatMap((_, k) => (leer(k) ? [] : [k]));
+    for (let i = 0; i < 3; i++) brich(offen[Math.floor(Math.random() * offen.length)] ?? -1);
     neu();
   });
+
+  // Das Dorf im ersten Bild: Über dem Bild aus dem Spiel laufen echte Krümel, dazu Glut und Fackellicht.
+  const dorf = document.querySelector<HTMLCanvasElement>('#kruemelbruch .dorf')!;
+  const BILD = [1280, 720];
+  const WEG = 441; // hier stehen die Füße im Bild
+  const LICHT = [[330, 500], [580, 500], [330, 615], [580, 615], [155, 340], [980, 405]];
+  const leute = Array.from({ length: 7 }, (_, i) => ({ x: 640 + i * 90, ziel: 700 + i * 80, takt: i * 2, hopp: 0, pause: i * 0.7, art: i % ARTEN }));
+  let zeiger: [number, number] | undefined;
+  let lauf = 0;
+  const neuesDorf = buehne(dorf, (g, w, h, dt) => {
+    if (!figuren.naturalWidth) return;
+    lauf += dt;
+    const s = Math.max(w / BILD[0], h / BILD[1]); // wie `background-size: cover`
+    const links = (w - BILD[0] * s) * (w <= 700 ? 0.38 : 0.5);
+    g.imageSmoothingEnabled = false;
+    LICHT.forEach(([x, y], i) => {
+      const r = (78 + 10 * Math.sin(lauf * 7 + i * 2) + 8 * Math.sin(lauf * 11.3 + i)) * s;
+      const v = g.createRadialGradient(links + x * s, y * s, 0, links + x * s, y * s, r);
+      v.addColorStop(0, 'rgba(255, 190, 90, 0.3)');
+      v.addColorStop(1, 'rgba(255, 150, 60, 0)');
+      g.fillStyle = v;
+      g.fillRect(links + x * s - r, y * s - r, 2 * r, 2 * r);
+    });
+    const m = Math.max(32, Math.round((44 * s) / 16) * 16);
+    for (const q of leute) {
+      q.takt += dt * 10;
+      q.hopp = Math.max(0, q.hopp - dt);
+      const x = links + q.x * s;
+      if (zeiger && !q.hopp && Math.hypot(zeiger[0] - x, zeiger[1] - (WEG * s - m / 2)) < m * 0.8) q.hopp = 0.7;
+      const geht = !q.hopp && Math.abs(q.ziel - q.x) > 2;
+      const nachLinks = q.ziel < q.x;
+      if (geht) q.x += Math.sign(q.ziel - q.x) * dt * (26 + q.art * 5);
+      else if (!q.hopp && (q.pause -= dt) < 0) {
+        q.pause = 0.6 + Math.random() * 2.5;
+        q.ziel = Math.max(20, Math.min(1260, q.x + (Math.random() - 0.5) * 600));
+      }
+      const takt = Math.floor(q.takt);
+      const hoch = q.hopp ? Math.sin((1 - q.hopp / 0.7) * Math.PI) * m * 0.9 : 0;
+      figur(g, q.hopp ? 12 + (takt % 2) : geht ? 6 + (takt % 6) : 6, q.art, x, WEG * s - hoch, m, geht && nachLinks);
+    }
+    for (let i = 0; i < 34; i++) {
+      const l = (lauf * (0.05 + zufall(i) * 0.06) + zufall(i + 50)) % 1;
+      const k = Math.max(2, Math.round(s * 2.5));
+      g.globalAlpha = Math.sin(l * Math.PI) * 0.85;
+      g.fillStyle = i % 4 ? '#ffb45a' : '#ffe09a';
+      g.fillRect(Math.round(zufall(i + 9) * w + Math.sin(lauf * 0.8 + i) * 24), Math.round(h * (1 - l * 0.95)), k, k);
+    }
+    g.globalAlpha = 1;
+  });
+  document.querySelector('#kruemelbruch')!.addEventListener('pointermove', (e) => {
+    const r = dorf.getBoundingClientRect();
+    zeiger = [(e as PointerEvent).clientX - r.left, (e as PointerEvent).clientY - r.top];
+  }, { passive: true });
 </script>
 <style is:global>
   [data-projekt='kruemelbruch'] {
@@ -153,8 +393,10 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   #kruemelbruch .welt { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; background: url(../assets/kruemelbruch/welt.webp) 50% 0 / cover; image-rendering: pixelated; }
   #kruemelbruch .welt::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 4, 16, 0.88), rgba(8, 4, 16, 0.6) 34%, transparent 62%); }
   #kruemelbruch h2 { font-weight: 400; font-size: clamp(2.5rem, 6vw, 5.25rem); line-height: 0.95; color: #ffd166; text-shadow: 4px 4px 0 #3a1d12, 8px 8px 0 rgba(0, 0, 0, 0.55); }
-  #kruemelbruch h2 span { display: block; }
-  #kruemelbruch h2 span:last-child { color: #ff9ad8; padding-left: 1.1em; text-shadow: 4px 4px 0 #3b1340, 8px 8px 0 rgba(0, 0, 0, 0.55); }
+  #kruemelbruch { cursor: url(../assets/kruemelbruch/hacke.png) 4 6, auto; }
+  #kruemelbruch h2 .wort { display: block; }
+  #kruemelbruch h2 i { display: inline-block; font-style: normal; }
+  #kruemelbruch h2 .wort:last-child { color: #ff9ad8; padding-left: 1.1em; text-shadow: 4px 4px 0 #3b1340, 8px 8px 0 rgba(0, 0, 0, 0.55); }
   #kruemelbruch :is(.satz, .ohne) { text-shadow: 2px 2px 0 #000; }
   #kruemelbruch .ohne { margin-top: 0.875rem; color: #d8c8f0; }
   #kruemelbruch .text .knoepfe { display: grid; width: min(100%, 24rem); padding: 1.125rem; background: rgba(21, 13, 36, 0.95); clip-path: var(--kerbe); }
@@ -164,13 +406,22 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   #kruemelbruch :focus-visible { outline-color: #5ae0ff; outline-offset: -7px; }
   #kruemelbruch :is(.haupt, [aria-current]):focus-visible { outline-color: #1a1226; }
 
-  #kruemelbruch .graben { position: relative; height: 42rem; }
-  #kruemelbruch canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  #kruemelbruch .graben { position: relative; height: 76rem; }
+  #kruemelbruch canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #kruemelbruch .tafel { position: relative; display: grid; justify-items: center; gap: 0.75rem; max-width: 40rem; margin: auto; padding: 2.5rem 1.25rem 0; text-align: center; font-size: 1.25rem; line-height: 1.4; pointer-events: none; }
   #kruemelbruch .tafel .knoepfe { justify-content: center; margin: 0; }
   #kruemelbruch .tafel button { pointer-events: auto; }
-  #kruemelbruch .erz { color: #ffd166; }
+  #kruemelbruch .erz { position: sticky; z-index: 1; top: calc(var(--hoehe) + 0.75rem); width: fit-content; margin: 1rem auto 0; padding: 0.375rem 1.125rem; background: #150d24; box-shadow: inset 0 0 0 2px #5a3796; clip-path: var(--kerbe); color: #ffd166; font: 1.25rem 'Silkscreen', monospace; pointer-events: none; }
   #kruemelbruch .erz b { font-weight: 400; }
+
+  /* Die Buchstaben fallen wie im Hauptmenü des Spiels herein. */
+  html.morph #kruemelbruch h2 i { transition: translate 0.45s cubic-bezier(0.3, 1.5, 0.6, 1); }
+  html.morph #kruemelbruch.da h2 i:nth-child(2) { transition-delay: 0.06s; }
+  html.morph #kruemelbruch.da h2 i:nth-child(3) { transition-delay: 0.12s; }
+  html.morph #kruemelbruch.da h2 i:nth-child(4) { transition-delay: 0.18s; }
+  html.morph #kruemelbruch.da h2 i:nth-child(5) { transition-delay: 0.24s; }
+  html.morph #kruemelbruch.da h2 i:nth-child(6) { transition-delay: 0.30s; }
+  html.morph #kruemelbruch:not(.da) h2 i { translate: 0 -70vh; transition: translate 0s 1s; }
 
   @media (min-width: 701px) { #kruemelbruch .leiste a { font: 0.9375rem 'Silkscreen', monospace; } }
   @media (max-width: 700px) {
