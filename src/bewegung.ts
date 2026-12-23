@@ -10,7 +10,6 @@ export const steht = () => still;
 
 function setze(wert: boolean) {
   still = wert;
-  document.documentElement.classList.toggle('still', wert);
   for (const k of document.querySelectorAll('.bewegung')) k.textContent = wert ? 'Bewegung an' : 'Bewegung aus';
   for (const f of folgen) f();
 }
@@ -45,7 +44,7 @@ export function buehne(canvas: HTMLCanvasElement, male: (g: CanvasRenderingConte
     if (still) bild(0);
     else lauf = requestAnimationFrame(weiter);
   };
-  new IntersectionObserver(([e]) => ((sichtbar = e.isIntersecting), pruefe())).observe(canvas);
+  new IntersectionObserver((e) => ((sichtbar = e.at(-1)!.isIntersecting), pruefe())).observe(canvas);
   new ResizeObserver(() => sichtbar && still && bild(0)).observe(canvas);
   folgen.push(pruefe);
   return () => sichtbar && still && bild(0);

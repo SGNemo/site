@@ -27,7 +27,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const GRAS = 14;
   const schicht = (tiefe: number) => (tiefe < 3 ? 0 : tiefe < 6 ? 1 : 2);
   const ERZ = [62, 74, 86, 98, 110, 122]; // Kohle, Kupfer, Eisen, Türkis, Gold, Smaragd
-  const TIEFSTE = 7;
+  const TIEFSTE = 6;
   const zufall = (n: number) => {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
     return x - Math.floor(x);
@@ -39,7 +39,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const lade = (src: string) => {
     const b = new Image();
     b.src = src;
-    b.decode().then(neu, () => {});
+    b.decode().then(() => neu(), () => {});
     return b;
   };
 
@@ -79,7 +79,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const bloecke = lade(canvas.dataset.block!);
   const figuren = lade(canvas.dataset.krumel!);
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (!bloecke.complete || !figuren.complete) return;
+    if (!bloecke.naturalWidth || !figuren.naturalWidth) return;
     mass = w < 700 ? 32 : 48;
     boden = Math.floor(h * 0.42);
     if (spalten !== Math.ceil(w / mass)) {

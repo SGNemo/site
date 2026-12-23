@@ -28,7 +28,7 @@ a { color: inherit; }
 .knoepfe { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
 .knopf { display: inline-flex; align-items: center; min-height: 3.25rem; padding: 0.5rem 1.375rem; border: 1px solid; text-decoration: none; }
 button.knopf { background: none; color: inherit; font: inherit; cursor: pointer; }
-button.knopf.haupt, .knopf.haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
+.knopf.haupt { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); }
 
 .einstieg { display: flex; flex-direction: column; padding-top: var(--hoehe); }
 h1 { padding: clamp(2.25rem, 7vh, 5rem) max(3vw, 1.25rem) 1.5rem; font-size: clamp(2.125rem, 5vw, 4rem); line-height: 1; letter-spacing: -0.03em; font-weight: 600; }
