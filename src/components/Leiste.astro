@@ -1,12 +1,13 @@
 ---
 /**
  * Die Navigationsleiste. Jeder Abschnitt hat seine eigene, alle liegen fest an derselben Stelle. Der Abschnitt
- * schneidet seine Leiste mit `clip-path` ab, darum wechselt der Stil genau auf der Kante zum nächsten Projekt.
+ * schneidet seine Leiste mit `clip-path` ab, darum verwandelt sie sich mit ihm (src/morph.ts).
  */
 import { projekte } from '../projekte';
 interface Props { aktiv?: string }
 const { aktiv } = Astro.props;
 ---
 <nav class="leiste" aria-label="Projekte">
+  <a class="heim" href="#start" aria-label="Startseite" aria-current={aktiv ? undefined : 'true'}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M6 10v9.5h12V10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg></a>
   {projekte.map((p) => <a href={`#${p.id}`} aria-current={p.id === aktiv ? 'true' : undefined}>{p.kurz}</a>)}
 </nav>

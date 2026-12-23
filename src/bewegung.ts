@@ -7,6 +7,7 @@ let still = false;
 const folgen: (() => void)[] = [];
 
 export const steht = () => still;
+export const beiWechsel = (f: () => void) => folgen.push(f);
 
 function setze(wert: boolean) {
   still = wert;

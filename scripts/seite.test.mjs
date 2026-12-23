@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { form } from '../src/formen.ts';
 import { projekte } from '../src/projekte.ts';
 
 const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf8');
@@ -10,6 +11,20 @@ test('jeder Eintrag hat genau eine Datei und umgekehrt', () => {
   assert.deepEqual(dateien.sort(), projekte.map((p) => p.id).sort());
   // Beim Kopieren einer Datei vergisst man das leicht, dann stünde ein Projekt doppelt auf der Seite.
   for (const id of dateien) assert.ok(lies(`src/projekte/${id}.astro`).includes(`<Abschnitt id="${id}"`), id);
+});
+
+test('jedes Projekt hat sein Bild für den Einstieg', () => {
+  const bilder = readdirSync(new URL('../src/assets/home', import.meta.url)).map((d) => d.replace(/\.\w+$/, ''));
+  assert.deepEqual(bilder.sort(), projekte.map((p) => p.id).sort());
+});
+
+test('jede Verwandlung liefert durchgehend gültige Pfade', () => {
+  for (const p of [...projekte, { id: 'neu' }])
+    for (const [w, h] of [[390, 844], [1280, 760], [2560, 1440]]) {
+      const { pfad } = form(p.id);
+      for (let i = 1; i < 100; i++) assert.match(pfad(i / 100, w, h), /^(M[^NI]*Z)?$/, `${p.id} ${i}`);
+      assert.ok(pfad(0.999, w, h).length, p.id);
+    }
 });
 
 test('kurze Namen passen auf dem Handy in die Leiste', () => {

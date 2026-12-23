@@ -17,17 +17,18 @@ if (p.typ === 'teaser') {
   if (zuviel.length) throw new Error(`"${id}" ist ein Teaser und darf nur den Slot "bild" füllen, nicht: ${zuviel.join(', ')}`);
 }
 ---
+<div class="szene"><div class="halt">
 <section id={id} class:list={['projekt', p.typ]} data-projekt={id} aria-labelledby={`h-${id}`}>
   <Leiste aktiv={id} />
   <slot name="bild" />
   <div class="erster">
     <div class="text">
       {p.typ === 'teaser' && <p class="bald">Kommt bald</p>}
-      <h2 id={`h-${id}`}><slot name="titel">{p.name}</slot></h2>
+      <h2 id={`h-${id}`} tabindex="-1"><slot name="titel">{p.name}</slot></h2>
       <p class="satz">{p.satz}</p>
       {p.typ === 'voll' && (
         <p class="knoepfe">
-          {p.links.map((l, i) => <a class:list={['knopf', { haupt: i === 0 }]} href={l.href} rel="noopener">{l.text}</a>)}
+          {p.links.map((l, i) => <a class:list={['knopf', { haupt: i === 0 }]} href={l.href} target={l.neuerTab && '_blank'} rel="noopener">{l.text}{l.neuerTab && <span class="vorlesen"> (neuer Tab)</span>}</a>)}
         </p>
       )}
       <slot name="zusatz" />
@@ -36,3 +37,4 @@ if (p.typ === 'teaser') {
   </div>
   <slot />
 </section>
+</div></div>
