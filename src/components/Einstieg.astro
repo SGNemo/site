@@ -1,16 +1,151 @@
 ---
+/**
+ * Der Einstieg: ruhiges Wasser, jedes Projekt treibt als kleines Ding darauf. Das Bild dazu ist
+ * src/assets/home/<id>.svg oder .png, die Wasserlinie liegt auf 82 % seiner Höhe.
+ */
 import { projekte } from '../projekte';
 import Leiste from './Leiste.astro';
+import Bewegung from './Bewegung.astro';
+const bilder = import.meta.glob<{ default: ImageMetadata }>('../assets/home/*.{svg,png}', { eager: true });
+const bild = (id: string) => {
+  const b = bilder[`../assets/home/${id}.svg`] ?? bilder[`../assets/home/${id}.png`];
+  if (!b) throw new Error(`Für "${id}" fehlt das Bild in src/assets/home/`);
+  return b.default;
+};
 ---
-<header class="einstieg">
+<header class="einstieg" id="start">
   <Leiste />
-  <h1>Alles, was ich baue.</h1>
-  <div class="tore">
-    {projekte.map((p) => (
-      <a class="tor" data-projekt={p.id} href={`#${p.id}`}>
-        <span class="name">{p.name}</span>
-        <span class="art">{p.typ === 'voll' ? p.art : 'Kommt bald'}</span>
-      </a>
-    ))}
+  <canvas aria-hidden="true"></canvas>
+  <div class="ufer">
+    <h1 tabindex="-1">Alles, was ich baue.</h1>
+    <p>Such dir was aus. Oder lass dich treiben.</p>
   </div>
+  <div class="tore">
+    {projekte.map((p) => {
+      const b = bild(p.id);
+      const masse = { width: b.width, height: b.height, alt: '' };
+      return (
+        <a class="tor" href={`#${p.id}`}>
+          <span class="ding"><img src={b.src} {...masse} /></span>
+          <span class="spiegel" aria-hidden="true"><img src={b.src} {...masse} /></span>
+          <span class="name">{p.name}</span>
+          <span class="art">{p.typ === 'voll' ? p.art : 'Kommt bald'}</span>
+        </a>
+      );
+    })}
+  </div>
+  <Bewegung />
 </header>
+<script>
+  import { buehne } from '../bewegung';
+
+  const einstieg = document.querySelector<HTMLElement>('.einstieg')!;
+  const dinge = [...einstieg.querySelectorAll<HTMLElement>('.tor')].map((el, i) => ({
+    el, i, y: 0, v: 0, x: 0, linie: 0, bilder: [...el.querySelectorAll('img')],
+  }));
+  let ringe: { x: number; y: number; t: number; kraft: number }[] = [];
+  let zeit = 0;
+  let tropfen = 2;
+
+  /** Wo das Wasser beginnt, als Anteil der Höhe. */
+  const horizont = () => (innerWidth <= 700 ? 0.3 : 0.4);
+  const miss = () => {
+    const oben = einstieg.getBoundingClientRect();
+    for (const d of dinge) {
+      const r = d.el.querySelector('.ding')!.getBoundingClientRect();
+      d.x = r.left + r.width / 2 - oben.left;
+      d.linie = r.bottom - oben.top;
+    }
+  };
+  new ResizeObserver(miss).observe(einstieg);
+  document.fonts.ready.then(miss);
+  addEventListener('load', miss);
+
+  buehne(einstieg.querySelector('canvas')!, (g, w, h, dt) => {
+    zeit += dt;
+    const see = h * horizont();
+    const himmel = g.createLinearGradient(0, 0, 0, see);
+    himmel.addColorStop(0, '#d3e2e0');
+    himmel.addColorStop(1, '#f3efe0');
+    g.fillStyle = himmel;
+    g.fillRect(0, 0, w, see + 1);
+    // Zwei ferne Ufer im Dunst
+    for (const [farbe, hoch, lang, versatz] of [['#c3d6d4', 0.1, 420, 1], ['#a9c5c5', 0.055, 270, 4]] as const) {
+      g.fillStyle = farbe;
+      g.beginPath();
+      g.moveTo(0, see + 1);
+      for (let x = 0; x <= w + 20; x += 20) g.lineTo(x, see - h * hoch * (0.55 + 0.3 * Math.sin(x / lang + versatz) + 0.15 * Math.sin((x / lang) * 2.7 + versatz)));
+      g.lineTo(w, see + 1);
+      g.fill();
+    }
+    const wasser = g.createLinearGradient(0, see, 0, h);
+    wasser.addColorStop(0, '#8db8ba');
+    wasser.addColorStop(0.15, '#3f7780');
+    wasser.addColorStop(1, '#17414c');
+    g.fillStyle = wasser;
+    g.fillRect(0, see, w, h - see);
+
+    // Glanz auf den Wellen: vorn groß und langsam, hinten fein
+    g.lineCap = 'round';
+    for (let i = 0; i < 70; i++) {
+      const n = (i * 0.61803) % 1;
+      const u = ((i * 7.13) % 10) / 10;
+      const tiefe = u * u;
+      const y = see + 4 + tiefe * (h - see);
+      const x = ((n * w + zeit * (4 + 14 * tiefe) + 60) % (w + 120)) - 60;
+      const lang = (10 + 70 * tiefe) * (0.6 + 0.4 * Math.sin(zeit * 0.7 + i));
+      g.strokeStyle = `rgba(226,243,238,${0.1 + 0.16 * (0.5 + 0.5 * Math.sin(zeit * 0.9 + i * 2))})`;
+      g.lineWidth = 1 + 2 * tiefe;
+      g.beginPath();
+      g.moveTo(x - lang / 2, y);
+      g.quadraticCurveTo(x, y - 3 - 3 * tiefe, x + lang / 2, y);
+      g.stroke();
+    }
+
+    if (dt && (tropfen -= dt) < 0) {
+      tropfen = 2.5 + 2 * Math.random();
+      const d = dinge[Math.floor(Math.random() * dinge.length)];
+      ringe.push({ x: d.x, y: d.linie, t: 0, kraft: 0.3 });
+    }
+    for (const r of ringe) {
+      const vorher = r.t * 110;
+      r.t += dt;
+      const weit = r.t * 110;
+      for (const d of dinge) {
+        const abstand = Math.hypot(d.x - r.x, (d.linie - r.y) * 3);
+        if (abstand > 12 && abstand >= vorher && abstand < weit) d.v -= (r.kraft * 95) / (1 + r.t);
+      }
+      for (let k = 0; k < 3; k++) {
+        const a = weit - k * 17;
+        if (a <= 0) continue;
+        g.strokeStyle = `rgba(235,248,244,${Math.max(0, 0.55 * r.kraft * (1 - r.t / 3.2)) * (1 - k * 0.28)})`;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(r.x, r.y, a, a / 3, 0, 0, 7);
+        g.stroke();
+      }
+    }
+    ringe = ringe.filter((r) => r.t < 3.2);
+
+    for (const d of dinge) {
+      d.v += (-d.y * 22 - d.v * 2.2) * dt;
+      d.y += d.v * dt;
+      const y = d.y + Math.sin(zeit * 1.1 + d.i * 1.9) * 3;
+      const schief = Math.sin(zeit * 0.8 + d.i * 2.3) * 2.2 + d.v * 0.05;
+      d.bilder[0].style.transform = `translateY(${y}px) rotate(${schief}deg)`;
+      d.bilder[1].style.transform = `scaleY(-1) translateY(${y}px) rotate(${schief}deg)`;
+    }
+  });
+
+  let letzter = { x: 0, y: 0 };
+  const ring = (e: PointerEvent, kraft: number, abstand: number) => {
+    const r = einstieg.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (y < r.height * horizont() || Math.hypot(x - letzter.x, y - letzter.y) < abstand) return;
+    letzter = { x, y };
+    ringe.push({ x, y, t: 0, kraft });
+  };
+  einstieg.addEventListener('pointermove', (e) => ring(e, 0.35, 90), { passive: true });
+  einstieg.addEventListener('pointerdown', (e) => ring(e, 1, 0));
+</script>

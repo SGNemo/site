@@ -147,8 +147,6 @@ import krumel from '../assets/kruemelbruch/krumel.png';
     --schrift: 'Pixelify Sans', sans-serif; --titel: 'Silkscreen', monospace;
     --kerbe: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
   }
-  .tor[data-projekt='kruemelbruch'] { background: linear-gradient(rgba(11, 7, 20, 0) 45%, #0b0714 82%), url(../assets/kruemelbruch/welt.webp) 37% 0 / auto 125% #0b0714; image-rendering: pixelated; }
-  .tor[data-projekt='kruemelbruch'] .name { color: #ffd166; text-shadow: 3px 3px 0 #3a1d12; }
 
   #kruemelbruch .leiste { border-bottom: 4px solid #5a3796; }
   #kruemelbruch .leiste a[aria-current] { clip-path: var(--kerbe); margin: 4px; }
@@ -176,7 +174,6 @@ import krumel from '../assets/kruemelbruch/krumel.png';
 
   @media (min-width: 701px) { #kruemelbruch .leiste a { font: 0.9375rem 'Silkscreen', monospace; } }
   @media (max-width: 700px) {
-    .tor[data-projekt='kruemelbruch'] { background: linear-gradient(90deg, #0b0714 35%, rgba(11, 7, 20, 0.1)), url(../assets/kruemelbruch/welt.webp) 0 40% / cover; }
     #kruemelbruch .leiste a[aria-current] { margin: 4px 0; }
     #kruemelbruch .welt { background-position: 38% 0; }
     #kruemelbruch .welt::after { background: rgba(8, 4, 16, 0.58); }

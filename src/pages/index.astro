@@ -11,19 +11,10 @@ const abschnitte = projekte.map((p) => {
 });
 ---
 <Seite titel="Alles, was ich baue" beschreibung="Apps und Spiele von SGNemo: der Planer Nemo, das Idle-Spiel Krümelbruch und was als Nächstes kommt.">
-  <Einstieg />
+  <div class="szene"><div class="halt"><Einstieg /></div></div>
   <main>{abschnitte.map((Projekt) => <Projekt />)}</main>
+  <canvas id="naht" hidden aria-hidden="true"></canvas>
 </Seite>
 <script>
-  // Alle Leisten liegen übereinander, sichtbar ist nur die des Abschnitts oben am Rand. Nur sie soll per Tastatur
-  // und Vorleser erreichbar sein.
-  const leisten = [...document.querySelectorAll<HTMLElement>('.leiste')];
-  const lage = () => {
-    const mitte = leisten[0].offsetHeight / 2;
-    const oben = Math.max(0, leisten.findLastIndex((l) => l.parentElement!.getBoundingClientRect().top <= mitte));
-    leisten.forEach((l, i) => (l.inert = i !== oben));
-  };
-  addEventListener('scroll', lage, { passive: true });
-  addEventListener('resize', lage);
-  lage();
+  import '../morph';
 </script>

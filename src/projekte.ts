@@ -1,6 +1,6 @@
 /**
  * Alle Projekte der Hauptseite, in der Reihenfolge der Seite. Ein neues Projekt ist ein Eintrag hier plus
- * `src/projekte/<id>.astro` (Aussehen und Inhalt). Leiste und Einstieg entstehen daraus von selbst.
+ * `src/projekte/<id>.astro` (Aussehen und Inhalt) und das Bild `src/assets/home/<id>` für den Einstieg. Leiste und Einstieg entstehen daraus von selbst.
  */
 interface Basis {
   /** Anker in der Adresse und Name der Datei in src/projekte/. */
@@ -23,6 +23,8 @@ export interface Voll extends Basis {
 export interface Link {
   text: string;
   href: string;
+  /** Öffnet in einem neuen Tab. */
+  neuerTab?: true;
 }
 export type Projekt = Teaser | Voll;
 
@@ -36,7 +38,7 @@ export const projekte: Projekt[] = [
     satz: 'Eine ruhige App für das, was im Alltag anfällt. Sie zeigt dir, was jetzt dran ist. Der Rest wartet.',
     // Adresse der App nie ändern: Die Daten der Nutzer hängen im Browser an ihr.
     links: [
-      { text: 'Im Browser öffnen', href: 'https://app.nemo-adhd-helper.online' },
+      { text: 'Im Browser öffnen', href: 'https://app.nemo-adhd-helper.online', neuerTab: true },
       { text: 'Für Windows und Android', href: 'https://nemo.nemo-adhd-helper.online/install' },
     ],
   },
@@ -49,7 +51,7 @@ export const projekte: Projekt[] = [
     satz: 'Ein gemütliches Idle-Spiel unter dem Dorf.',
     // Auch hier hängt der Spielstand an der Adresse.
     links: [
-      { text: 'Spiel starten', href: 'https://kruemelbruch.nemo-adhd-helper.workers.dev/' },
+      { text: 'Spiel starten', href: 'https://kruemelbruch.nemo-adhd-helper.workers.dev/', neuerTab: true },
       { text: 'Für Windows laden', href: 'https://github.com/SGNemo/game.exe/releases/tag/desktop-develop' },
     ],
   },
