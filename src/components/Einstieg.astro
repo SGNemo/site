@@ -78,7 +78,7 @@ let n = 0;
       return { x: Math.min(...xs), y: Math.min(...ys), b: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     });
     const lauf = band ? 0.78 : 0.72; // Höhe des Weges in der Tafel
-    const m = band ? Math.min(64, (h / ids.length) * 0.5) : Math.min(h * 0.24, (w / ids.length) * 0.5);
+    const m = band ? Math.min(100, (h / ids.length) * 0.5) : Math.min(h * 0.24, (w / ids.length) * 0.5);
 
     for (const q of laeufer) {
       q.ort = (q.ort + q.tempo * dt * (band ? 1.6 : 1) + ids.length) % ids.length;
