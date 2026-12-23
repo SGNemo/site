@@ -49,7 +49,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const zaehler = graben.querySelector('.erz b')!;
 
   interface Krumel { x: number; y: number; ziel: number; warte: number; takt: number; jubel: number; art: number }
-  interface Kugel { x: number; y: number; vx: number; vy: number; art: number; wert: number }
+  interface Kugel { x: number; y: number; vx: number; vy: number; art: number; wert: number; t: number }
 
   let feld = 1; // Saat, zählt mit jedem leeren Feld weiter
   let frisch = 9; // Sekunden, seit das Feld nachgerutscht ist
@@ -109,7 +109,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
       frisch = 0;
     }
   }
-  const wirf = (x: number, y: number, art: number, wert: number) => kugeln.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -170, art, wert });
+  const wirf = (x: number, y: number, art: number, wert: number) => kugeln.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -170, art, wert, t: 0 });
 
   function richteEin(w: number, h: number) {
     mass = w < 700 ? 32 : 48;
@@ -127,8 +127,9 @@ import krumel from '../assets/kruemelbruch/krumel.png';
     });
   }
   function nagle(w: number) {
-    const ab = mass * 1.25;
-    const reihen = Math.max(3, Math.floor((unten - brett - mass * 1.6) / ab));
+    // Außen sitzt ein Nagel genau auf der Wand, sonst klemmen Kugeln in der Lücke.
+    const ab = w / Math.round(w / (mass * 1.25));
+    const reihen = Math.max(3, Math.floor((unten - brett - mass * 1.6) / (mass * 1.25)));
     const plan = `${w} ${brett} ${unten}`;
     if (plan === genagelt) return;
     genagelt = plan;
@@ -136,7 +137,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
     for (let r = 0; r < reihen; r++)
       for (let x = r % 2 ? ab / 2 : 0; x < w + ab / 2; x += ab) {
         const n = zufall(x * 3.7 + r * 17);
-        naegel.push({ x, y: Math.round(brett + mass + r * ab), art: n > 0.94 ? 4 : n > 0.84 ? 2 : 0, hell: 0 });
+        naegel.push({ x, y: Math.round(brett + mass + r * mass * 1.25), art: n > 0.94 ? 4 : n > 0.84 ? 2 : 0, hell: 0 });
       }
     blitz = [];
   }
@@ -160,7 +161,8 @@ import krumel from '../assets/kruemelbruch/krumel.png';
       if (mal === 10) for (const k of krumel) k.jubel = 1.4;
       return false;
     }
-    if (q.y < brett) return true;
+    q.t += dt;
+    if (q.y < brett || q.t > 10) return true; // Wer so lange hängt, fällt einfach durch.
     for (const n of naegel) {
       const dx = q.x - n.x;
       const dy = q.y - n.y;
@@ -336,7 +338,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const BILD = [1280, 720];
   const WEG = 441; // hier stehen die Füße im Bild
   const LICHT = [[330, 500], [580, 500], [330, 615], [580, 615], [155, 340], [980, 405]];
-  const leute = Array.from({ length: 7 }, (_, i) => ({ x: 640 + i * 90, ziel: 700 + i * 80, takt: i * 2, hopp: 0, pause: i * 0.7, art: i % ARTEN }));
+  const leute = Array.from({ length: 7 }, (_, i) => ({ x: 640 + i * 90, ziel: 700 + i * 80, takt: i * 2, hopp: 0, pause: i * 0.7, nah: false, art: i % ARTEN }));
   let zeiger: [number, number] | undefined;
   let lauf = 0;
   const neuesDorf = buehne(dorf, (g, w, h, dt) => {
@@ -358,7 +360,9 @@ import krumel from '../assets/kruemelbruch/krumel.png';
       q.takt += dt * 10;
       q.hopp = Math.max(0, q.hopp - dt);
       const x = links + q.x * s;
-      if (zeiger && !q.hopp && Math.hypot(zeiger[0] - x, zeiger[1] - (WEG * s - m / 2)) < m * 0.8) q.hopp = 0.7;
+      const nah = !!zeiger && Math.hypot(zeiger[0] - x, zeiger[1] - (WEG * s - m / 2)) < m * 0.8;
+      if (nah && !q.nah) q.hopp = 0.7;
+      q.nah = nah;
       const geht = !q.hopp && Math.abs(q.ziel - q.x) > 2;
       const nachLinks = q.ziel < q.x;
       if (geht) q.x += Math.sign(q.ziel - q.x) * dt * (26 + q.art * 5);
@@ -379,6 +383,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
     }
     g.globalAlpha = 1;
   });
+  document.querySelector('#kruemelbruch')!.addEventListener('pointerleave', () => (zeiger = undefined));
   document.querySelector('#kruemelbruch')!.addEventListener('pointermove', (e) => {
     const r = dorf.getBoundingClientRect();
     zeiger = [(e as PointerEvent).clientX - r.left, (e as PointerEvent).clientY - r.top];
@@ -418,13 +423,15 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   #kruemelbruch .erz b { font-weight: 400; }
 
   /* Die Buchstaben fallen wie im Hauptmenü des Spiels herein. */
-  html.morph #kruemelbruch h2 i { transition: translate 0.45s cubic-bezier(0.3, 1.5, 0.6, 1); }
-  html.morph #kruemelbruch.da h2 i:nth-child(2) { transition-delay: 0.06s; }
-  html.morph #kruemelbruch.da h2 i:nth-child(3) { transition-delay: 0.12s; }
-  html.morph #kruemelbruch.da h2 i:nth-child(4) { transition-delay: 0.18s; }
-  html.morph #kruemelbruch.da h2 i:nth-child(5) { transition-delay: 0.24s; }
-  html.morph #kruemelbruch.da h2 i:nth-child(6) { transition-delay: 0.30s; }
-  html.morph #kruemelbruch:not(.da) h2 i { translate: 0 -70vh; transition: translate 0s 1s; }
+  @media screen {
+    html.morph:not(.ruhig) #kruemelbruch h2 i { transition: translate 0.45s cubic-bezier(0.3, 1.5, 0.6, 1); }
+    html.morph:not(.ruhig) #kruemelbruch.da h2 i:nth-child(2) { transition-delay: 0.06s; }
+    html.morph:not(.ruhig) #kruemelbruch.da h2 i:nth-child(3) { transition-delay: 0.12s; }
+    html.morph:not(.ruhig) #kruemelbruch.da h2 i:nth-child(4) { transition-delay: 0.18s; }
+    html.morph:not(.ruhig) #kruemelbruch.da h2 i:nth-child(5) { transition-delay: 0.24s; }
+    html.morph:not(.ruhig) #kruemelbruch.da h2 i:nth-child(6) { transition-delay: 0.30s; }
+    html.morph:not(.ruhig) #kruemelbruch:not(.da) h2 i { translate: 0 -70vh; transition: translate 0s 1s; }
+  }
 
   @media (min-width: 701px) { #kruemelbruch .leiste a { font: 0.9375rem 'Silkscreen', monospace; } }
   @media (max-width: 700px) {

@@ -170,10 +170,13 @@ import Bewegung from '../components/Bewegung.astro';
   #nichts-tun .stand.sieg { color: #ffd159; }
 
   /* Der Name blubbert hoch. */
-  html.morph #nichts-tun h2 { transition: scale 0.7s cubic-bezier(0.3, 1.9, 0.5, 1), translate 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
-  html.morph #nichts-tun:not(.da) h2 { scale: 0.5; translate: 0 30vh; transition: scale 0s 1s, translate 0s 1s; }
+  @media screen {
+    html.morph:not(.ruhig) #nichts-tun h2 { transition: scale 0.7s cubic-bezier(0.3, 1.9, 0.5, 1), translate 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
+    html.morph:not(.ruhig) #nichts-tun:not(.da) h2 { scale: 0.5; translate: 0 30vh; transition: scale 0s 1s, translate 0s 1s; }
+  }
 
   @media (max-width: 700px) {
     #nichts-tun .leiste a { font-size: 0.875rem; }
+    #nichts-tun .stand { bottom: 4.25rem; font-size: 1rem; }
   }
 </style>

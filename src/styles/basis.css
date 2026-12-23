@@ -77,6 +77,8 @@ h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.05; letter-spacing:
 .sprung::view-transition-new(root) { clip-path: var(--schnitt); animation: bleibt 1.05s; }
 @keyframes bleibt { from { opacity: 1; } }
 
+/* Geht vor den Farben des Projekts: Wer hier alles ruhig findet, soll sehen, warum. */
+.ruhig .bewegung.knopf { background: #ffd166 !important; border-color: #1a1226 !important; color: #1a1226 !important; font-weight: 600; }
 footer { display: flex; flex-wrap: wrap; gap: 0 1.5rem; padding: 0.75rem max(5vw, 1.25rem); border-top: 1px solid; font-size: 0.9375rem; }
 footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .lesen { max-width: 46rem; margin: auto; padding: 3rem 1.25rem; overflow-wrap: break-word; }

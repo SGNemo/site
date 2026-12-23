@@ -12,7 +12,7 @@ Leiste und Einstieg entstehen daraus von selbst. Fehlt etwas davon, schlägt `np
 Bewegt sich etwas von selbst, läuft es über `src/bewegung.ts`, und der Abschnitt bekommt den Schalter `<Bewegung />`.
 
 ## Verwandlung
-`src/morph.ts` lässt den alten Abschnitt stehen, während der neue darüber aufgeht. Wie das aussieht, steht je Projekt in `src/formen.ts`: `pfad` schneidet das neue Projekt aus, `rand` malt die Kante, beide nur aus dem Fortschritt von 0 bis 1. Ohne Eintrag geht das Projekt als Kreis auf. Bei „Bewegung aus“, reduzierter Bewegung und sehr flachen Fenstern stehen die Abschnitte schlicht untereinander.
+`src/morph.ts` lässt den alten Abschnitt stehen, während der neue darüber aufgeht. Wie das aussieht, steht je Projekt in `src/formen.ts`: `pfad` schneidet das neue Projekt aus, `rand` malt die Kante, beide nur aus dem Fortschritt von 0 bis 1. Ohne Eintrag geht das Projekt als Kreis auf. Das gilt beim Scrollen immer, auch bei angehaltener Bewegung. Nur ohne Skript und in sehr flachen Fenstern stehen die Abschnitte schlicht untereinander.
 
 ## Teaser und voller Abschnitt
 Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `zusatz`, `neben`, Inhalt darunter). Das Aussehen bleibt.
