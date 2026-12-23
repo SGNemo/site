@@ -1,0 +1,37 @@
+---
+/**
+ * Ein Projekt auf der Hauptseite. Der Typ aus projekte.ts entscheidet:
+ *   teaser  „Kommt bald“, Name, ein Satz. Dazu höchstens ein Bild für die Stimmung (Slot `bild`).
+ *   voll    Name, Satz, Knöpfe und alles, was die Projektdatei hineinlegt.
+ * Slots: `bild` (hinter dem Text), `titel` (ersetzt den Namen als Überschrift), `neben` (rechts vom Text),
+ * Standard-Slot (unter dem ersten Bildschirm). Die letzten drei gibt es nur bei `voll`.
+ */
+import { projekte } from '../projekte';
+import Leiste from './Leiste.astro';
+interface Props { id: string }
+const { id } = Astro.props;
+const p = projekte.find((x) => x.id === id);
+if (!p) throw new Error(`Abschnitt "${id}" fehlt in src/projekte.ts`);
+if (p.typ === 'teaser') {
+  const zuviel = ['titel', 'neben', 'default'].filter((s) => Astro.slots.has(s));
+  if (zuviel.length) throw new Error(`"${id}" ist ein Teaser und darf nur den Slot "bild" füllen, nicht: ${zuviel.join(', ')}`);
+}
+---
+<section id={id} class:list={['projekt', p.typ]} data-projekt={id} aria-labelledby={`h-${id}`}>
+  <Leiste aktiv={id} />
+  <slot name="bild" />
+  <div class="erster">
+    <div class="text">
+      {p.typ === 'teaser' && <p class="bald">Kommt bald</p>}
+      <h2 id={`h-${id}`}><slot name="titel">{p.name}</slot></h2>
+      <p class="satz">{p.satz}</p>
+      {p.typ === 'voll' && (
+        <p class="knoepfe">
+          {p.links.map((l, i) => <a class:list={['knopf', { haupt: i === 0 }]} href={l.href} rel="noopener">{l.text}</a>)}
+        </p>
+      )}
+    </div>
+    <slot name="neben" />
+  </div>
+  <slot />
+</section>

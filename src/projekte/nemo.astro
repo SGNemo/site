@@ -1,0 +1,15 @@
+---
+// Farben und Schrift: schweizer-taschenmesser/site/src/styles/tokens.css
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import Abschnitt from '../components/Abschnitt.astro';
+---
+<Abschnitt id="nemo" />
+<style is:global>
+  [data-projekt='nemo'] {
+    --grund: #f3f4f4; --tinte: #171f24; --leiste: #fff; --akzent: #b5430c; --auf-akzent: #fff;
+    --schrift: 'Atkinson Hyperlegible Next Variable', sans-serif;
+  }
+  #nemo h2 { font-weight: 800; letter-spacing: -0.02em; }
+  #nemo .knopf { border-radius: 12px; font-weight: 600; }
+  .tor[data-projekt='nemo'] .name { font-weight: 800; }
+</style>

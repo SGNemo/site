@@ -1,0 +1,12 @@
+---
+/**
+ * Die Navigationsleiste. Jeder Abschnitt hat seine eigene, alle liegen fest an derselben Stelle. Der Abschnitt
+ * schneidet seine Leiste mit `clip-path` ab, darum wechselt der Stil genau auf der Kante zum nächsten Projekt.
+ */
+import { projekte } from '../projekte';
+interface Props { aktiv?: string }
+const { aktiv } = Astro.props;
+---
+<nav class="leiste" aria-label="Projekte">
+  {projekte.map((p) => <a href={`#${p.id}`} aria-current={p.id === aktiv ? 'true' : undefined}>{p.kurz}</a>)}
+</nav>

@@ -1,0 +1,16 @@
+---
+import { projekte } from '../projekte';
+import Leiste from './Leiste.astro';
+---
+<header class="einstieg">
+  <Leiste />
+  <h1>Alles, was ich baue.</h1>
+  <div class="tore">
+    {projekte.map((p) => (
+      <a class="tor" data-projekt={p.id} href={`#${p.id}`}>
+        <span class="name">{p.name}</span>
+        <span class="art">{p.typ === 'voll' ? p.art : 'Kommt bald'}</span>
+      </a>
+    ))}
+  </div>
+</header>

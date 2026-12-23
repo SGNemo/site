@@ -1,0 +1,19 @@
+---
+// Farben, Schrift und Kerben: game.exe/src/style.css und src/ui/menu.css
+import '@fontsource/pixelify-sans/latin-400.css';
+import '@fontsource/silkscreen/latin-400.css';
+import Abschnitt from '../components/Abschnitt.astro';
+---
+<Abschnitt id="kruemelbruch" />
+<style is:global>
+  [data-projekt='kruemelbruch'] {
+    --grund: #0b0714; --tinte: #efe6ff; --leiste: #150d24; --akzent: #ffd166; --auf-akzent: #1a1226;
+    --schrift: 'Pixelify Sans', sans-serif; --titel: 'Silkscreen', monospace;
+    --kerbe: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+  }
+  #kruemelbruch h2 { font-weight: 400; font-size: clamp(2rem, 6vw, 5.25rem); color: #ffd166; text-shadow: 4px 4px 0 #3a1d12; }
+  #kruemelbruch .knopf, #kruemelbruch .leiste a[aria-current] { clip-path: var(--kerbe); }
+  #kruemelbruch .knopf:not(.haupt) { background: #1e1233; border-color: #5a3796; }
+  #kruemelbruch .knopf:focus-visible { outline-offset: -7px; }
+  .tor[data-projekt='kruemelbruch'] .name { color: #ffd166; }
+</style>

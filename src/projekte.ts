@@ -1,0 +1,77 @@
+/**
+ * Alle Projekte der Hauptseite, in der Reihenfolge der Seite. Ein neues Projekt ist ein Eintrag hier plus
+ * `src/projekte/<id>.astro` (Aussehen und Inhalt). Leiste und Einstieg entstehen daraus von selbst.
+ */
+interface Basis {
+  /** Anker in der Adresse und Name der Datei in src/projekte/. */
+  id: string;
+  name: string;
+  /** Kurzform für die Leiste, höchstens 10 Zeichen, damit sie auf dem Handy passt. */
+  kurz: string;
+  satz: string;
+}
+export interface Teaser extends Basis {
+  typ: 'teaser';
+}
+export interface Voll extends Basis {
+  typ: 'voll';
+  /** Was es ist, ein Wort (steht im Einstieg). */
+  art: string;
+  /** Der erste Link ist der Hauptknopf. */
+  links: [Link, ...Link[]];
+}
+export interface Link {
+  text: string;
+  href: string;
+}
+export type Projekt = Teaser | Voll;
+
+export const projekte: Projekt[] = [
+  {
+    id: 'nemo',
+    typ: 'voll',
+    name: 'Nemo',
+    kurz: 'Nemo',
+    art: 'Planer',
+    satz: 'Eine ruhige App für das, was im Alltag anfällt. Sie zeigt dir, was jetzt dran ist. Der Rest wartet.',
+    // Adresse der App nie ändern: Die Daten der Nutzer hängen im Browser an ihr.
+    links: [
+      { text: 'Im Browser öffnen', href: 'https://app.nemo-adhd-helper.online' },
+      { text: 'Mehr über Nemo', href: 'https://nemo.nemo-adhd-helper.online' },
+    ],
+  },
+  {
+    id: 'kruemelbruch',
+    typ: 'voll',
+    name: 'Krümelbruch',
+    kurz: 'Krümel',
+    art: 'Spiel',
+    satz: 'Ein gemütliches Idle-Spiel unter dem Dorf.',
+    // Auch hier hängt der Spielstand an der Adresse.
+    links: [
+      { text: 'Spiel starten', href: 'https://kruemelbruch.nemo-adhd-helper.workers.dev/' },
+      { text: 'Für Windows laden', href: 'https://github.com/SGNemo/game.exe/releases/tag/desktop-develop' },
+    ],
+  },
+  {
+    id: 'ameisen',
+    typ: 'teaser',
+    name: 'Ameisensimulator',
+    kurz: 'Ameisen',
+    satz: 'Unter der Erde wird schon gegraben.',
+  },
+  {
+    id: 'nichts-tun',
+    typ: 'teaser',
+    name: 'Do Nothing and Still Win',
+    kurz: 'Nichts tun',
+    satz: '„Ich warte. Aber nicht umrühren!“',
+  },
+  {
+    id: 'suffering',
+    typ: 'teaser',
+    name: 'End my suffering',
+    kurz: 'Suffering',
+    satz: 'Mehr verrate ich noch nicht.',
+  },
+];

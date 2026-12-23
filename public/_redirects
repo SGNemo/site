@@ -1,0 +1,15 @@
+# Die Nemo-Website lag bis zum Umzug unter dieser Adresse. Ihre Seiten bleiben erreichbar, auch aus alten
+# App-Versionen und Release-Texten. /impressum und /datenschutz hat die Hauptseite selbst.
+/module https://nemo.nemo-adhd-helper.online/module 301
+/daten https://nemo.nemo-adhd-helper.online/daten 301
+/install https://nemo.nemo-adhd-helper.online/install 301
+/unterstuetzen https://nemo.nemo-adhd-helper.online/unterstuetzen 301
+/en https://nemo.nemo-adhd-helper.online/en 301
+/en/* https://nemo.nemo-adhd-helper.online/en/:splat 301
+# Schon vorher eingefrorene Sprachen
+/es https://nemo.nemo-adhd-helper.online/en 301
+/es/* https://nemo.nemo-adhd-helper.online/en 301
+/fr https://nemo.nemo-adhd-helper.online/en 301
+/fr/* https://nemo.nemo-adhd-helper.online/en 301
+/pt-br https://nemo.nemo-adhd-helper.online/en 301
+/pt-br/* https://nemo.nemo-adhd-helper.online/en 301
