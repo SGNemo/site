@@ -1,19 +1,184 @@
 ---
-// Farben, Schrift und Kerben: game.exe/src/style.css und src/ui/menu.css
+// Farben, Schrift und Kerben: game.exe/src/style.css und src/ui/menu.css. Bilder: Hauptmenü und Sprites des Spiels.
 import '@fontsource/pixelify-sans/latin-400.css';
 import '@fontsource/silkscreen/latin-400.css';
 import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
+import block from '../assets/kruemelbruch/block.png';
+import krumel from '../assets/kruemelbruch/krumel.png';
 ---
-<Abschnitt id="kruemelbruch" />
+<Abschnitt id="kruemelbruch">
+  <div slot="bild" class="welt"></div>
+  <Fragment slot="titel"><span class="vorlesen">Krümelbruch</span><span aria-hidden="true">Krümel</span><span aria-hidden="true">bruch</span></Fragment>
+  <p slot="zusatz" class="ohne">Läuft im Browser, ohne Installation.</p>
+  <div class="graben">
+    <canvas data-block={block.src} data-krumel={krumel.src} aria-hidden="true"></canvas>
+    <div class="tafel">
+      <p>Ein Schwarm Krümel gräbt sich durch einen riesigen Würfel. Du schaust zu und klickst ab und zu rein.</p>
+      <p class="knoepfe"><button type="button" class="knopf haupt mitgraben">Mitgraben</button><Bewegung /></p>
+      <p class="erz">Erz: <b>0</b></p>
+    </div>
+  </div>
+</Abschnitt>
+<script>
+  import { buehne, steht } from '../bewegung';
+
+  // Bilder je 16 px in den beiden Streifen: Gras, dann drei Schichten zu 16 mit je zwölf Erz-Bildern.
+  const GRAS = 14;
+  const schicht = (tiefe: number) => (tiefe < 3 ? 0 : tiefe < 6 ? 1 : 2);
+  const ERZ = [62, 74, 86, 98, 110, 122]; // Kohle, Kupfer, Eisen, Türkis, Gold, Smaragd
+  const TIEFSTE = 6;
+  const zufall = (n: number) => {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  const graben = document.querySelector<HTMLElement>('#kruemelbruch .graben')!;
+  const canvas = graben.querySelector('canvas')!;
+  const zaehler = graben.querySelector('.erz b')!;
+  const lade = (src: string) => {
+    const b = new Image();
+    b.src = src;
+    b.decode().then(() => neu(), () => {});
+    return b;
+  };
+
+  let feld = 1; // Saat, zählt mit jedem leeren Feld weiter
+  let spalten = 0;
+  let mass = 48;
+  let boden = 0;
+  let erz = 0;
+  let tief: number[] = [];
+  let stuecke: { x: number; y: number; vx: number; vy: number; t: number; b: number }[] = [];
+  const krumel = Array.from({ length: 6 }, (_, i) => ({ x: -1, y: 0, ziel: 0, warte: i * 0.4, takt: i }));
+
+  const hoehe = (k: number) => Math.floor(zufall(k + feld * 40) * 2.4);
+  const erzBild = (k: number, r: number) => {
+    const n = zufall(k * 9 + r * 3 + feld * 71);
+    if (n < 0.84) return -1;
+    const arten = [[0], [1], [2, 3, 5]][schicht(r)];
+    return ERZ[arten[Math.floor(n * 1000) % arten.length]] + (Math.floor(n * 1e5) % 12);
+  };
+
+  /** Der oberste Block der Spalte bricht. */
+  function brich(k: number) {
+    if (!(tief[k] < TIEFSTE)) return;
+    const r = hoehe(k) + tief[k];
+    const b = r === hoehe(k) ? 0 : Math.max(erzBild(k, r), GRAS + schicht(r) * 16);
+    if (b >= ERZ[0]) zaehler.textContent = String(++erz);
+    tief[k]++;
+    if (!steht())
+      for (let i = 0; i < 6; i++)
+        stuecke.push({ x: (k + 0.2 + i * 0.1) * mass, y: boden + (r + 0.4) * mass, vx: (i - 2.5) * 40, vy: -120 - 40 * (i % 3), t: 0, b });
+    if (tief.every((t) => t >= TIEFSTE)) {
+      feld++;
+      tief.fill(0);
+    }
+  }
+
+  const bloecke = lade(canvas.dataset.block!);
+  const figuren = lade(canvas.dataset.krumel!);
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    if (!bloecke.naturalWidth || !figuren.naturalWidth) return;
+    mass = w < 700 ? 32 : 48;
+    boden = Math.floor(h * 0.42);
+    if (spalten !== Math.ceil(w / mass)) {
+      spalten = Math.ceil(w / mass);
+      tief = Array.from({ length: spalten }, (_, k) => tief[k] ?? 0);
+      krumel.forEach((q, i) => (q.x = q.ziel = Math.floor(((i + 0.5) * spalten) / krumel.length)));
+      krumel.forEach((q) => (q.y = hoehe(q.x)));
+    }
+    g.imageSmoothingEnabled = false;
+    for (let k = 0; k < spalten; k++)
+      for (let r = hoehe(k) + tief[k]; boden + r * mass < h; r++) {
+        const e = erzBild(k, r);
+        const b = r === hoehe(k) ? Math.floor(zufall(k + feld) * GRAS) : e >= 0 ? e : GRAS + schicht(r) * 16 + Math.floor(zufall(k * 5 + r) * 16);
+        g.drawImage(bloecke, b * 16, 0, 16, 16, k * mass, boden + r * mass, mass, mass);
+      }
+    for (const q of krumel) {
+      q.takt += dt * 10;
+      const geht = Math.abs(q.ziel - q.x) > 0.05;
+      const links = q.ziel < q.x;
+      if (geht) q.x += Math.sign(q.ziel - q.x) * Math.min(dt * 1.6, Math.abs(q.ziel - q.x));
+      else if ((q.warte -= dt) < 0) {
+        q.warte = 1.6 + zufall(q.takt);
+        brich(q.ziel);
+        // Nach ein paar Blöcken weiter zu einer flacheren Spalte in der Nähe
+        if (tief[q.ziel] >= TIEFSTE || zufall(q.takt + 5) < 0.4) {
+          let z = Math.floor(q.ziel + (zufall(q.takt + 9) - 0.5) * 12);
+          z = Math.max(0, Math.min(spalten - 1, z));
+          for (let i = 0; i < spalten && tief[z] >= TIEFSTE; i++) z = (z + 1) % spalten;
+          q.ziel = z;
+        }
+      }
+      const spalte = Math.round(q.x);
+      const grund = hoehe(spalte) + tief[spalte];
+      q.y = steht() ? grund : q.y + (grund - q.y) * Math.min(1, dt * 12);
+      const f = (geht ? 6 : 0) + (Math.floor(q.takt) % 6);
+      g.save();
+      g.translate(Math.round((q.x + 0.5) * mass), Math.round(boden + (q.y - 1) * mass + 2));
+      if (geht && links) g.scale(-1, 1);
+      g.drawImage(figuren, f * 16, 0, 16, 16, -mass / 2, 0, mass, mass);
+      g.restore();
+    }
+    for (const s of stuecke) {
+      s.t += dt;
+      s.vy += 700 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      g.drawImage(bloecke, s.b * 16 + 5, 5, 4, 4, s.x, s.y, mass / 5, mass / 5);
+    }
+    stuecke = stuecke.filter((s) => s.t < 0.9);
+  });
+
+  canvas.addEventListener('click', (e) => {
+    brich(Math.floor(e.offsetX / mass));
+    neu();
+  });
+  graben.querySelector('.mitgraben')!.addEventListener('click', () => {
+    const offen = tief.flatMap((t, k) => (t < TIEFSTE ? [k] : []));
+    brich(offen[Math.floor(Math.random() * offen.length)]);
+    neu();
+  });
+</script>
 <style is:global>
   [data-projekt='kruemelbruch'] {
     --grund: #0b0714; --tinte: #efe6ff; --leiste: #150d24; --akzent: #ffd166; --auf-akzent: #1a1226;
     --schrift: 'Pixelify Sans', sans-serif; --titel: 'Silkscreen', monospace;
     --kerbe: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
   }
-  #kruemelbruch h2 { font-weight: 400; font-size: clamp(2rem, 6vw, 5.25rem); color: #ffd166; text-shadow: 4px 4px 0 #3a1d12; }
-  #kruemelbruch .knopf, #kruemelbruch .leiste a[aria-current] { clip-path: var(--kerbe); }
-  #kruemelbruch .knopf:not(.haupt) { background: #1e1233; border-color: #5a3796; }
-  #kruemelbruch .knopf:focus-visible { outline-offset: -7px; }
-  .tor[data-projekt='kruemelbruch'] .name { color: #ffd166; }
+  .tor[data-projekt='kruemelbruch'] { background: linear-gradient(rgba(11, 7, 20, 0) 45%, #0b0714 82%), url(../assets/kruemelbruch/welt.webp) 37% 0 / auto 125% #0b0714; image-rendering: pixelated; }
+  .tor[data-projekt='kruemelbruch'] .name { color: #ffd166; text-shadow: 3px 3px 0 #3a1d12; }
+
+  #kruemelbruch .leiste { border-bottom: 4px solid #5a3796; }
+  #kruemelbruch .leiste a[aria-current] { clip-path: var(--kerbe); margin: 4px; }
+  #kruemelbruch .welt { position: absolute; inset: 0 0 auto; height: 100vh; height: 100svh; background: url(../assets/kruemelbruch/welt.webp) 50% 0 / cover; image-rendering: pixelated; }
+  #kruemelbruch .welt::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 4, 16, 0.88), rgba(8, 4, 16, 0.6) 34%, transparent 62%); }
+  #kruemelbruch h2 { font-weight: 400; font-size: clamp(2.5rem, 6vw, 5.25rem); line-height: 0.95; color: #ffd166; text-shadow: 4px 4px 0 #3a1d12, 8px 8px 0 rgba(0, 0, 0, 0.55); }
+  #kruemelbruch h2 span { display: block; }
+  #kruemelbruch h2 span:last-child { color: #ff9ad8; padding-left: 1.1em; text-shadow: 4px 4px 0 #3b1340, 8px 8px 0 rgba(0, 0, 0, 0.55); }
+  #kruemelbruch :is(.satz, .ohne) { text-shadow: 2px 2px 0 #000; }
+  #kruemelbruch .ohne { margin-top: 0.875rem; color: #d8c8f0; }
+  #kruemelbruch .text .knoepfe { display: grid; width: min(100%, 24rem); padding: 1.125rem; background: rgba(21, 13, 36, 0.95); clip-path: var(--kerbe); }
+  #kruemelbruch .knopf { justify-content: center; border: 0; clip-path: var(--kerbe); background: #0f0a1a; box-shadow: inset 0 0 0 2px #5a3796; font-size: 1.125rem; }
+  #kruemelbruch .knopf.haupt { background: #ffd166; box-shadow: none; font: 1.25rem 'Silkscreen', monospace; }
+  #kruemelbruch .knopf.haupt:hover { background: #ffe09a; }
+  #kruemelbruch :focus-visible { outline-color: #5ae0ff; outline-offset: -7px; }
+  #kruemelbruch :is(.haupt, [aria-current]):focus-visible { outline-color: #1a1226; }
+
+  #kruemelbruch .graben { position: relative; height: 42rem; }
+  #kruemelbruch canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  #kruemelbruch .tafel { position: relative; display: grid; justify-items: center; gap: 0.75rem; max-width: 40rem; margin: auto; padding: 2.5rem 1.25rem 0; text-align: center; font-size: 1.25rem; line-height: 1.4; pointer-events: none; }
+  #kruemelbruch .tafel .knoepfe { justify-content: center; margin: 0; }
+  #kruemelbruch .tafel button { pointer-events: auto; }
+  #kruemelbruch .erz { color: #ffd166; }
+  #kruemelbruch .erz b { font-weight: 400; }
+
+  @media (min-width: 701px) { #kruemelbruch .leiste a { font: 0.9375rem 'Silkscreen', monospace; } }
+  @media (max-width: 700px) {
+    .tor[data-projekt='kruemelbruch'] { background: linear-gradient(90deg, #0b0714 35%, rgba(11, 7, 20, 0.1)), url(../assets/kruemelbruch/welt.webp) 0 40% / cover; }
+    #kruemelbruch .leiste a[aria-current] { margin: 4px 0; }
+    #kruemelbruch .welt { background-position: 38% 0; }
+    #kruemelbruch .welt::after { background: rgba(8, 4, 16, 0.58); }
+  }
 </style>
