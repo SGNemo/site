@@ -1,16 +1,145 @@
 ---
-// Farben: Do-nothing-and-still-Win/scripts/hud.gd und scripts/world.gd
+// Farben, Kessel und Zitat: Do-nothing-and-still-Win/scripts/hud.gd und scripts/world.gd
 import '@fontsource/lilita-one/latin-400.css';
 import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
 ---
-<Abschnitt id="nichts-tun" />
+<Abschnitt id="nichts-tun">
+  <Fragment slot="bild">
+    <canvas aria-hidden="true"></canvas>
+    <Bewegung />
+  </Fragment>
+</Abschnitt>
+<script>
+  import { buehne, steht } from '../bewegung';
+
+  const zufall = (n: number) => {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const { PI, sin, max, min } = Math;
+
+  // Der Kessel kocht hoch, solange niemand etwas tut, und beruhigt sich bei jeder Bewegung.
+  let glut = 0;
+  let ruhe = 0;
+  const gestoert = () => (ruhe = 0);
+  for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, gestoert, { passive: true });
+
+  let t = 0;
+  const text = document.querySelector<HTMLElement>('#nichts-tun .text')!;
+  buehne(document.querySelector<HTMLCanvasElement>('#nichts-tun canvas')!, (g, w, h, dt) => {
+    t += dt;
+    ruhe += dt;
+    glut = steht() ? 0.6 : max(0, min(1, glut + (ruhe > 0.8 ? dt / 6 : -dt)));
+
+    const k = min(w, h * 1.1) * 0.27;
+    const cx = w / 2;
+    const unten = h * (w <= 700 ? 0.87 : 0.93); // auf dem Handy bleibt darunter Platz für den Schalter
+    const rand = unten - k * 1.15;
+    const oval = (x: number, y: number, a: number, b: number, farbe: string) => {
+      g.fillStyle = farbe;
+      g.beginPath();
+      g.ellipse(x, y, a, b, 0, 0, 2 * PI);
+      g.fill();
+    };
+
+    oval(cx, unten + 6, w * 0.62, h * 0.17, '#1c1630');
+    g.fillStyle = '#352a52';
+    for (let i = 0; i < 16; i++) {
+      const x = zufall(i + 40) * w;
+      if (Math.abs(x - cx) < k * 1.5) continue;
+      const y = h * (0.82 + zufall(i) * 0.16);
+      const r = 8 + zufall(i + 3) * 20;
+      g.beginPath();
+      g.moveTo(x - r, y);
+      g.lineTo(x - r * 0.5, y - r * 0.9);
+      g.lineTo(x + r * 0.6, y - r * 0.7);
+      g.lineTo(x + r, y);
+      g.fill();
+    }
+    const schein = g.createRadialGradient(cx, rand, 0, cx, rand, k * (1.9 + glut));
+    schein.addColorStop(0, `rgba(95,232,90,${0.3 + glut * 0.35})`);
+    schein.addColorStop(1, 'rgba(95,232,90,0)');
+    g.fillStyle = schein;
+    g.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 11; i++) {
+      const x = cx + (i - 5) * k * 0.16;
+      const l = k * (0.24 + 0.12 * sin(t * 6 + i * 2));
+      g.fillStyle = i % 2 ? '#ff731a' : '#ffb83d';
+      g.beginPath();
+      g.moveTo(x - k * 0.09, unten + 8);
+      g.quadraticCurveTo(x - k * 0.08, unten - l * 0.4, x + sin(t * 5 + i) * 4, unten - l);
+      g.quadraticCurveTo(x + k * 0.08, unten - l * 0.4, x + k * 0.09, unten + 8);
+      g.fill();
+    }
+
+    // Bauch, Glanz links, glühende Risse
+    g.fillStyle = '#292938';
+    g.beginPath();
+    g.moveTo(cx - k * 0.9, rand);
+    g.bezierCurveTo(cx - k * 1.25, unten - k * 0.25, cx - k * 0.6, unten - k * 0.08, cx, unten - k * 0.08);
+    g.bezierCurveTo(cx + k * 0.6, unten - k * 0.08, cx + k * 1.25, unten - k * 0.25, cx + k * 0.9, rand);
+    g.fill();
+    g.fillStyle = '#3d3b52';
+    g.beginPath();
+    g.moveTo(cx - k * 0.8, rand + k * 0.1);
+    g.bezierCurveTo(cx - k * 1.02, unten - k * 0.4, cx - k * 0.7, unten - k * 0.25, cx - k * 0.55, unten - k * 0.2);
+    g.bezierCurveTo(cx - k * 0.8, unten - k * 0.5, cx - k * 0.7, rand + k * 0.3, cx - k * 0.62, rand + k * 0.1);
+    g.fill();
+    g.strokeStyle = '#ff4a2e';
+    g.lineWidth = k * 0.025;
+    g.lineJoin = 'round';
+    g.globalAlpha = 0.55 + 0.45 * glut;
+    for (let i = 0; i < 6; i++) {
+      const u = (i - 2.5) * 0.33;
+      const x = cx + u * k * 0.95;
+      const y = rand + k * (0.36 + 0.07 * (i % 2)) + k * 0.12 * (1 - u * u);
+      const s = i % 2 ? k : -k;
+      g.beginPath();
+      g.moveTo(x + s * 0.05, y);
+      g.lineTo(x - s * 0.03, y + k * 0.12);
+      g.lineTo(x + s * 0.04, y + k * 0.2);
+      g.lineTo(x - s * 0.05, y + k * 0.36);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+
+    oval(cx, rand, k, k * 0.24, '#4d4a66');
+    oval(cx, rand, k * 0.86, k * 0.18, '#1f5c2c');
+    oval(cx, rand + k * 0.03 - glut * k * 0.05, k * 0.84, k * 0.15, '#5fe85a');
+    // Die Blasen platzen, bevor sie den Text erreichen.
+    const steigen = max(k * 0.15, min(k * (0.25 + glut * 0.9), rand - text.offsetTop - text.offsetHeight - 12));
+    for (let i = 0; i < 9 + glut * 12; i++) {
+      const l = (t * (0.35 + zufall(i) * 0.4) + zufall(i + 6)) % 1;
+      const x = cx + (zufall(i + 11) - 0.5) * k * 1.4 + sin(t * 2 + i) * 5;
+      const y = rand - l * steigen;
+      const r = k * (0.03 + zufall(i + 2) * 0.07);
+      g.globalAlpha = 1 - l * l;
+      oval(x, y, r, r, '#8dff7d');
+      oval(x - r * 0.3, y - r * 0.3, r * 0.24, r * 0.24, '#eaffdf');
+    }
+    g.globalAlpha = 1;
+  });
+</script>
 <style is:global>
   [data-projekt='nichts-tun'] {
     --grund: #120d1f; --tinte: #edebff; --leiste: #1a142e; --akzent: #5fe85a; --auf-akzent: #120d1f;
     --schrift: 'Open Sans Variable', sans-serif; --titel: 'Lilita One', sans-serif;
   }
-  #nichts-tun .erster { text-align: center; justify-items: center; }
-  #nichts-tun h2 { font-weight: 400; color: #ffd159; max-width: 11em; }
-  #nichts-tun .bald { color: #adffb0; font-weight: 600; }
+  .tor[data-projekt='nichts-tun'] { background: radial-gradient(circle at 50% 20%, #357a3c, #120d1f 60%); }
   .tor[data-projekt='nichts-tun'] .name { color: #ffd159; }
+
+  #nichts-tun .leiste a { font: 1.125rem var(--titel); color: #adffb0; }
+  #nichts-tun .leiste a[aria-current] { color: #120d1f; border-radius: 0 0 18px 18px; }
+  #nichts-tun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #nichts-tun .erster { align-items: start; justify-items: center; text-align: center; padding-top: calc(var(--hoehe) + min(9vh, 4.625rem)); padding-bottom: 50vh; }
+  #nichts-tun h2 { max-width: 11em; font-size: clamp(2.5rem, min(6vw, 11vh), 5.25rem); font-weight: 400; color: #ffd159; margin: 0.5rem 0 0.875rem; }
+  #nichts-tun .bald { color: #adffb0; font-weight: 600; }
+  #nichts-tun .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #1a142e; border-color: #5fe85a; border-radius: 18px; }
+
+  @media (max-width: 700px) {
+    .tor[data-projekt='nichts-tun'] { background: radial-gradient(circle at 85% 50%, #357a3c, #120d1f 45%); }
+    #nichts-tun .leiste a { font-size: 0.875rem; }
+  }
 </style>
