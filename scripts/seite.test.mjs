@@ -9,6 +9,8 @@ const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf
 test('jeder Eintrag hat genau eine Datei und umgekehrt', () => {
   const dateien = readdirSync(new URL('../src/projekte', import.meta.url)).map((d) => d.replace('.astro', ''));
   assert.deepEqual(dateien.sort(), projekte.map((p) => p.id).sort());
+  // Beim Kopieren einer Datei vergisst man das leicht, dann stünde ein Projekt doppelt auf der Seite.
+  for (const id of dateien) assert.ok(lies(`src/projekte/${id}.astro`).includes(`<Abschnitt id="${id}"`), id);
 });
 
 test('kurze Namen passen auf dem Handy in die Leiste', () => {
@@ -26,6 +28,10 @@ test('jede Adresse der alten Nemo-Website bleibt erreichbar', () => {
   };
   const nemo = 'https://nemo.nemo-adhd-helper.online';
   for (const p of ['/module', '/daten', '/install', '/unterstuetzen', '/en', '/en/modules', '/en/data', '/en/install', '/en/support', '/en/imprint', '/en/privacy'])
+    assert.equal(ziel(p), nemo + p);
+  for (const p of ['/module', '/daten', '/install', '/unterstuetzen'])
+    for (const ende of ['/', '.html']) assert.equal(ziel(p + ende), nemo + p);
+  for (const p of ['/og-image.png', '/apple-touch-icon.png', '/brand/logo-mark.svg', '/sitemap-index.xml', '/sitemap-0.xml'])
     assert.equal(ziel(p), nemo + p);
   for (const p of ['/es', '/fr', '/pt-br', '/fr/install']) assert.equal(ziel(p), `${nemo}/en`);
   for (const p of ['/impressum', '/datenschutz']) assert.equal(ziel(p), 'hier');

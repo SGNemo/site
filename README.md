@@ -6,7 +6,7 @@ Eine Seite für alle Projekte. Jedes Projekt ist ein Abschnitt, der aussieht wie
 1. Eintrag in `src/projekte.ts` (Typ `teaser` oder `voll`). Die Reihenfolge dort ist die Reihenfolge auf der Seite.
 2. `src/projekte/<id>.astro` mit `<Abschnitt id="<id>" />` und den Farben und Schriften des Projekts. Am schnellsten eine vorhandene Datei kopieren; welche Werte es gibt, steht oben in `src/styles/basis.css`.
 
-Leiste und Einstieg entstehen daraus von selbst. Fehlt eines von beiden, bricht der Build ab. Die Leiste ist für etwa sechs Projekte gedacht, danach wird es auf dem Handy eng.
+Leiste und Einstieg entstehen daraus von selbst. Fehlt eines von beiden, schlägt `npm run check` fehl. Die Leiste ist für etwa sechs Projekte gedacht, danach wird es auf dem Handy eng.
 
 ## Teaser und voller Abschnitt
 Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `neben`, Inhalt darunter). Das Aussehen bleibt.
