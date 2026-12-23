@@ -1,4 +1,4 @@
-import { tafelEcken } from './tafeln.ts';
+import { tafelEcken, tafelOben } from './tafeln.ts';
 
 /**
  * Wie sich die Seite in ein Projekt verwandelt. `pfad` schneidet das neue Projekt aus (0 = noch nichts zu sehen,
@@ -277,12 +277,13 @@ const glut: Form = {
   },
 };
 
-/** Vom Einstieg aus: Die Tafel des Projekts wächst zur ganzen Seite. Zurück schrumpft die Seite auf ihre Tafel. */
-export function ausTafel(id: string, zurueck: boolean): Form {
+/** Vom Einstieg aus: Die Tafel des Projekts wächst zur ganzen Seite. Zurück schrumpft die Seite auf ihre Tafel.
+ * `oben` legt fest, wo die Tafeln anfangen. Ohne Angabe gilt, wo sie gerade stehen. */
+export function ausTafel(id: string, zurueck: boolean, oben?: number): Form {
   const ecken = (p: number, w: number, h: number) => {
     const ganz = [[-20, -20], [w + 20, -20], [w + 20, h + 20], [-20, h + 20]];
     const l = weich(zurueck ? 1 - p : p);
-    return tafelEcken(id).map(([x, y], i) => [zwischen(x, ganz[i][0], l), zwischen(y, ganz[i][1], l)]);
+    return tafelEcken(id, oben ?? tafelOben()).map(([x, y], i) => [zwischen(x, ganz[i][0], l), zwischen(y, ganz[i][1], l)]);
   };
   return {
     pfad: (p, w, h) => (zurueck ? `M-20 -20H${w + 20}V${h + 20}H-20Z${zug(ecken(p, w, h).reverse())}` : zug(ecken(p, w, h))),

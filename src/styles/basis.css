@@ -49,8 +49,7 @@ h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.05; letter-spacing:
 .tafeln canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tor { flex: 1; display: flex; flex-direction: column; justify-content: end; align-items: center; background: var(--grund); color: var(--tinte); text-align: center; text-decoration: none; }
 .tor img { flex: 1; min-height: 0; max-width: 70%; object-fit: contain; }
-.gemalt .tor { position: absolute; }
-.gemalt .tor:not(.bild) { background: none; }
+.gemalt .tor { position: absolute; background: none; }
 .gemalt .tor:not(.bild) img { display: none; }
 .schild { display: block; max-width: 100%; margin-bottom: clamp(1rem, 4vh, 2.5rem); padding: 0.375rem 0.875rem 0.5rem; background: var(--grund); transition: translate 0.2s; }
 .tor .name { display: block; font: 700 clamp(1.125rem, 1.75vw, 2.125rem)/1.1 var(--titel, var(--schrift)); }
@@ -108,7 +107,7 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 }
 /* Dieselbe Grenze wie `quer` in src/tafeln.ts. */
 @media (max-width: 900px) {
-  .tafeln { flex-direction: column; min-height: 26rem; }
+  .tafeln { flex-direction: column; min-height: calc(var(--zahl, 5) * 5.25rem); }
   .gemalt .tor { align-items: start; justify-content: start; }
   .tor:nth-of-type(even) { align-items: end; }
   .schild { margin: 0; padding: 0.125rem 0.625rem 0.25rem; }

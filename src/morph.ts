@@ -7,6 +7,7 @@
  */
 import { pruefeAlle, steht } from './bewegung';
 import { ausTafel, form, type Form } from './formen';
+import { tafelOben } from './tafeln';
 
 const wurzel = document.documentElement;
 const szenen = [...document.querySelectorAll<HTMLElement>('.szene')].map((el, k) => {
@@ -137,7 +138,7 @@ function springe(k: number, sofort = false) {
   sprung?.skipTransition();
   const dauer = 1000;
   const id = szenen[k].seite.id;
-  const f = !k ? ausTafel(szenen[aktiv].seite.id, true) : !aktiv ? ausTafel(id, false) : form(id);
+  const f = !k ? ausTafel(szenen[aktiv].seite.id, true) : !aktiv ? ausTafel(id, false, tafelOben()) : form(id);
   const schritt = (p: number) => {
     wurzel.style.setProperty('--schnitt', schnitt(f, p));
     male(f, p);

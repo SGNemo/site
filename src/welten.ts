@@ -25,9 +25,16 @@ export interface Welt {
 }
 
 let fertig = 0;
+let offen = 0;
 /** Zählt mit jedem geladenen Bild hoch. */
 export const stand = () => fertig;
-const bild = (b: ImageMetadata) => lade(b.src, () => void fertig++);
+export const laedt = () => offen > 0;
+function bild(b: ImageMetadata) {
+  offen++;
+  const el = lade(b.src, () => (fertig++, offen--));
+  el.addEventListener('error', () => offen--);
+  return el;
+}
 
 const zufall = (n: number) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;

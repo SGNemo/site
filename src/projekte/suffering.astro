@@ -199,6 +199,9 @@ import figuren from '../assets/suffering/figuren.webp';
   #suffering canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #suffering .erster { align-items: start; padding-top: calc(var(--hoehe) + clamp(2rem, 9vh, 7rem)); pointer-events: none; }
   #suffering .text { text-shadow: 0 0 12px #000, 0 2px 4px #000; }
+  /* Licht und Fackeln dürfen auch hinter die Schrift. Dieser Schatten hält sie lesbar. */
+  #suffering .text { position: relative; isolation: isolate; }
+  #suffering .text::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem -2.5rem; background: rgba(3, 3, 5, 0.86); filter: blur(1.25rem); }
   #suffering h2 { font-weight: 700; font-size: clamp(3.25rem, 8.5vw, 8.5rem); line-height: 0.88; color: #f4ecd8; }
   #suffering .bald { color: #ffb45a; }
   #suffering .satz { font-size: 1.5rem; }

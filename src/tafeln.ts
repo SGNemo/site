@@ -38,9 +38,12 @@ export function ecken(k: number, w: number, h: number): Ecke[] {
   return [[links + schief, -2], [rechts + schief, -2], [rechts - schief, h + 2], [links - schief, h + 2]];
 }
 
-/** Dieselben Ecken im Fenster, solange der Einstieg oben steht. */
-export function tafelEcken(id: string): Ecke[] {
+/** Wo die Tafeln im Fenster gerade anfangen. Ist der Einstieg höher als das Fenster, ist er beim Verwandeln schon ein Stück weg. */
+export const tafelOben = () => feld?.getBoundingClientRect().top ?? 0;
+
+/** Dieselben Ecken im Fenster. */
+export function tafelEcken(id: string, oben: number): Ecke[] {
   const k = namen.indexOf(id);
   if (!feld || k < 0) return [[300, 300], [400, 300], [400, 400], [300, 400]];
-  return ecken(k, feld.offsetWidth, feld.offsetHeight).map(([x, y]) => [x, y + feld!.offsetTop]);
+  return ecken(k, feld.offsetWidth, feld.offsetHeight).map(([x, y]) => [x, y + oben]);
 }

@@ -28,7 +28,7 @@ let n = 0;
       <span class="vorlesen">{titel}</span>
       <span class="buchstaben" aria-hidden="true">{titel.split(' ').map((w) => <><span class="wort">{[...w].map((b) => <i class={`stil${n++ * 3 % 5}`}>{b}</i>)}</span>{' '}</>)}</span>
     </h1>
-    <p>Fünf Welten auf einer Seite. <span class="los">Scroll los, sie gehen ineinander über.</span></p>
+    <p>Jedes Projekt ist eine eigene Welt. <span class="los">Scroll los, sie gehen ineinander über.</span></p>
     <Bewegung />
   </div>
   <nav class="tafeln" aria-label="Welten">
@@ -47,7 +47,7 @@ let n = 0;
 <script>
   import { buehne, steht } from '../bewegung';
   import { ecken, gewichte, quer, stelleAuf } from '../tafeln';
-  import { baue, stand } from '../welten';
+  import { baue, laedt, stand } from '../welten';
 
   const einstieg = document.querySelector<HTMLElement>('.einstieg')!;
   const feld = einstieg.querySelector<HTMLElement>('.tafeln')!;
@@ -58,6 +58,8 @@ let n = 0;
   for (const el of tore) el.classList.toggle('bild', !welten[el.dataset.projekt!]);
   stelleAuf(feld, ids);
   feld.classList.add('gemalt');
+  feld.style.setProperty('--zahl', `${ids.length}`);
+  const farben = tore.map((el) => getComputedStyle(el).getPropertyValue('--grund'));
 
   // `ort` läuft von 0 bis zur Zahl der Tafeln, die Nachkommastelle ist der Platz in der Tafel.
   const laeufer = Array.from({ length: 9 }, (_, i) => ({ ort: (((i % 3 === 2 ? i / 3 : i / 1.5 + 0.2) * ids.length) / (i % 3 === 2 ? 3 : 6)) % ids.length, tempo: i % 3 === 2 ? -0.05 : 0.065, hopp: 0, nah: false }));
@@ -92,11 +94,9 @@ let n = 0;
       g.beginPath();
       e.forEach(([x, y]) => g.lineTo(x, y));
       g.clip();
-      const welt = welten[id];
-      if (!welt) {
-        g.restore();
-        return;
-      }
+      g.fillStyle = farben[k];
+      g.fillRect(r.x, r.y, r.b, r.h);
+      const welt = welten[id] ?? { grund() {}, figur() {} };
       // Der Hintergrund ist so breit, dass er auch die aufgezogene Tafel füllt, und wird nur bei neuer Größe gemalt.
       const breit = band ? Math.ceil(r.b) : Math.ceil((w / ids.length) * 1.5 + h * 0.14 + 30);
       const hoch = band ? Math.ceil((h / ids.length) * 1.5 + 30) : Math.ceil(r.h);
@@ -165,7 +165,7 @@ let n = 0;
 
   tore.forEach((el, k) => {
     for (const e of ['pointerenter', 'focus']) el.addEventListener(e, () => ((offen = k), neu()));
-    for (const e of ['pointerleave', 'blur']) el.addEventListener(e, () => ((offen = -1), neu()));
+    for (const e of ['pointerleave', 'blur']) el.addEventListener(e, () => ((offen = tore.findIndex((q) => q.matches(':focus-visible'))), neu()));
   });
   feld.addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
@@ -174,7 +174,7 @@ let n = 0;
   feld.addEventListener('pointerleave', () => (zeiger = undefined));
   const wart = setInterval(() => {
     neu(); // Steht die Bewegung, fehlt sonst, was erst jetzt geladen ist.
-    if (stand() >= 10) clearInterval(wart);
+    if (!laedt()) clearInterval(wart);
   }, 300);
 
   // Die Überschrift wechselt Buchstabe für Buchstabe den Stil, unter dem Zeiger sofort.
