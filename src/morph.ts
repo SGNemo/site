@@ -6,12 +6,13 @@
  * sehr flachen Fenstern stehen die Abschnitte schlicht untereinander.
  */
 import { pruefeAlle, steht } from './bewegung';
-import { form } from './formen';
+import { ausTafel, form, type Form } from './formen';
+import { tafelOben } from './tafeln';
 
 const wurzel = document.documentElement;
-const szenen = [...document.querySelectorAll<HTMLElement>('.szene')].map((el) => {
+const szenen = [...document.querySelectorAll<HTMLElement>('.szene')].map((el, k) => {
   const seite = el.querySelector<HTMLElement>('.einstieg, .projekt')!;
-  return { el, halt: el.querySelector<HTMLElement>('.halt')!, seite, leiste: seite.querySelector<HTMLElement>('.leiste')!, form: form(seite.id), oben: 0, lang: 0, p: 1 };
+  return { el, halt: el.querySelector<HTMLElement>('.halt')!, seite, leiste: seite.querySelector<HTMLElement>('.leiste')!, form: k === 1 ? ausTafel(seite.id, false) : form(seite.id), oben: 0, lang: 0, p: 1 };
 });
 const naht = document.querySelector<HTMLCanvasElement>('#naht')!;
 const g = naht.getContext('2d')!;
@@ -25,9 +26,9 @@ let breit = 0;
 
 const morpht = () => wurzel.classList.contains('morph');
 
-function male(k: number, p: number) {
+function male(f: Form | undefined, p: number) {
   // Verschwindet sie mitten im Sprung, bricht der Browser ihn ab.
-  naht.hidden = !sprung && (p <= 0 || p >= 1 || !szenen[k].form.rand);
+  naht.hidden = !sprung && (p <= 0 || p >= 1 || !f?.rand);
   if (naht.hidden) return;
   const w = breit;
   const d = Math.min(1.5, devicePixelRatio);
@@ -38,13 +39,13 @@ function male(k: number, p: number) {
   g.setTransform(d, 0, 0, d, 0, 0);
   g.clearRect(0, 0, w, hoch);
   g.save();
-  if (p > 0 && p < 1) szenen[k].form.rand?.(g, p, w, hoch);
+  if (p > 0 && p < 1) f?.rand?.(g, p, w, hoch);
   g.restore();
 }
 
 /** Der Ausschnitt als CSS-Wert. Ein leerer Pfad wäre ungültig und würde alles zeigen. */
-function schnitt(k: number, p: number) {
-  const pfad = p > 0 && p < 1 ? szenen[k].form.pfad(p, breit, hoch) : '';
+function schnitt(f: Form, p: number) {
+  const pfad = p > 0 && p < 1 ? f.pfad(p, breit, hoch) : '';
   return p >= 1 ? 'inset(0)' : pfad ? `path("${pfad}")` : 'inset(0 0 100%)';
 }
 
@@ -84,9 +85,9 @@ function lage() {
     if (p >= 0.5) vorn = k;
     if (p === s.p && (p === 0 || p === 1)) return;
     s.p = p;
-    s.seite.style.clipPath = schnitt(k, p);
+    s.seite.style.clipPath = schnitt(s.form, p);
   });
-  if (!sprung) male(offen, offen ? szenen[offen].p : 0);
+  if (!sprung) male(szenen[offen].form, offen ? szenen[offen].p : 0);
   setzeAktiv(vorn);
   verdecke();
 }
@@ -136,9 +137,11 @@ function springe(k: number, sofort = false) {
   if (sofort || k === aktiv || steht() || !morpht() || !document.startViewTransition) return hin();
   sprung?.skipTransition();
   const dauer = 1000;
+  const id = szenen[k].seite.id;
+  const f = !k ? ausTafel(szenen[aktiv].seite.id, true) : !aktiv ? ausTafel(id, false, tafelOben()) : form(id);
   const schritt = (p: number) => {
-    wurzel.style.setProperty('--schnitt', schnitt(k, p));
-    male(k, p);
+    wurzel.style.setProperty('--schnitt', schnitt(f, p));
+    male(f, p);
   };
   wurzel.classList.add('sprung');
   const v = document.startViewTransition(() => {

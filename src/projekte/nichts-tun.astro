@@ -1,182 +1,214 @@
 ---
-// Farben, Kessel und Zitat: Do-nothing-and-still-Win/scripts/hud.gd und scripts/world.gd
-import '@fontsource/lilita-one/latin-400.css';
+// Figuren, Kessel und Landschaft: Do-nothing-and-still-Win/stil. Die Welt ist grau und wird nur um den Kessel bunt, wie dort.
+import '@fontsource/lobster/latin-400.css';
 import Abschnitt from '../components/Abschnitt.astro';
 import Bewegung from '../components/Bewegung.astro';
+import wiese from '../assets/nichts-tun/wiese.webp';
+import kessel from '../assets/nichts-tun/kessel.webp';
+import diener from '../assets/nichts-tun/diener.webp';
 ---
 <Abschnitt id="nichts-tun">
   <Fragment slot="bild">
-    <canvas aria-hidden="true"></canvas>
+    <canvas data-wiese={wiese.src} data-kessel={kessel.src} data-diener={diener.src} aria-hidden="true"></canvas>
     <p class="stand" aria-hidden="true"></p>
     <Bewegung />
   </Fragment>
 </Abschnitt>
 <script>
   import { buehne, steht } from '../bewegung';
+  import { lade } from '../teile/bilder';
 
-  const zufall = (n: number) => {
-    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return x - Math.floor(x);
-  };
-  const { PI, sin, max, min } = Math;
-
-  // Der Kessel kocht hoch, solange niemand etwas tut, und beruhigt sich bei jeder Bewegung.
-  let glut = steht() ? 0.6 : 0;
-  let ruhe = 0;
+  const { PI, sin, max, min, hypot, random, floor } = Math;
   const SIEG = 15; // Sekunden, bis Nichtstun gewonnen hat
-  const stand = document.querySelector<HTMLElement>('#nichts-tun .stand')!;
+  const ARTEN = 12; // Zeilen in diener.webp, je 7 Bilder Laufen und eins Erschrecken
+  const abschnitt = document.querySelector<HTMLElement>('#nichts-tun')!;
+  const canvas = abschnitt.querySelector('canvas')!;
+  const text = abschnitt.querySelector<HTMLElement>('.text')!;
+  const stand = abschnitt.querySelector<HTMLElement>('.stand')!;
+
+  // Solange niemand etwas tut, spuckt der Kessel Diener aus und die Welt wird bunt. Jede Bewegung schreckt sie zurück.
+  let ruhe = 0;
+  let glut = 0.2;
   let verloren = 0; // so lange steht der Spott noch da
+  let seitSpuck = 0;
+  let t = 0;
+  interface Diener { art: number; x: number; y: number; zx: number; zy: number; flug: number; vx: number; vy: number; takt: number; schreck: number; heim: boolean }
+  let leute: Diener[] = [];
   let gold: { x: number; y: number; vx: number; vy: number; dreh: number }[] = [];
   const gestoert = () => {
-    if (ruhe > 3) verloren = 2.5;
+    if (ruhe > 3) {
+      verloren = 2.5;
+      for (const [i, q] of leute.entries()) {
+        q.schreck = 0.5 + random() * 0.4;
+        q.heim = i >= 4;
+      }
+    }
     ruhe = 0;
   };
+  for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, gestoert, { passive: true });
   const sage = (satz: string) => {
     if (stand.textContent !== satz) stand.textContent = satz;
   };
-  for (const e of ['pointermove', 'pointerdown', 'scroll', 'keydown']) addEventListener(e, gestoert, { passive: true });
 
-  let t = 0;
-  const text = document.querySelector<HTMLElement>('#nichts-tun .text')!;
-  const neu = buehne(document.querySelector<HTMLCanvasElement>('#nichts-tun canvas')!, (g, w, h, dt) => {
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    if (!wiese.naturalWidth || !kessel.naturalWidth || !diener.naturalWidth) return;
     t += dt;
     ruhe += dt;
     verloren -= dt;
-    const sieg = ruhe >= SIEG;
-    sage(steht() ? '' : sieg ? 'Gewonnen!' : verloren > 0 ? 'Bewegt. Von vorn.' : `Nichts getan: ${Math.floor(ruhe)} s`);
+    glut = max(0.2, min(1, glut + (ruhe > 0.8 ? dt / 11 : -dt * 0.9)));
+    if (steht()) glut = 0.75;
+    const sieg = ruhe >= SIEG && !steht();
+    sage(steht() ? '' : sieg ? 'Gewonnen!' : verloren > 0 ? 'Nicht umrühren!' : `Nichts getan: ${floor(ruhe)} s`);
     stand.classList.toggle('sieg', sieg);
-    glut = max(0, min(1, glut + (ruhe > 0.8 ? dt / 6 : -dt)));
 
-    const unten = h * (w <= 700 ? 0.87 : 0.93); // auf dem Handy bleibt darunter Platz für den Schalter
-    const platz = unten - text.offsetTop - text.offsetHeight - 16; // Kessel und Blasen bleiben unter dem Text
-    const k = max(20, min(w * 0.27, h * 0.297, platz / 1.4));
+    const s = max(w / 1920, h / 1080);
+    g.drawImage(wiese, (w - 1920 * s) / 2, h - 1080 * s, 1920 * s, 1080 * s);
+
+    const oben = text.offsetTop + text.offsetHeight + 10; // Der Kessel bleibt unter dem Text.
+    const fuss = h * (w <= 700 ? 0.82 : 0.86);
+    const m = max(90, min(fuss - oben, h * 0.5, w * 0.7)); // Höhe des Kessels
     const cx = w / 2;
-    const rand = unten - k * 1.15;
-    const oval = (x: number, y: number, a: number, b: number, farbe: string) => {
-      g.fillStyle = farbe;
+    const mund = fuss - m * 0.86;
+    const klein = m / 253 * 1.02;
+
+    const spucke = (fertig = false) => {
+      const a = random() * 2 * PI;
+      const weit = m * 0.6 + random() * max(60, w * 0.4 - m * 0.4);
+      const zx = max(50, min(w - 50, cx + Math.cos(a) * weit));
+      const zy = max(oben + m * 0.35, min(h - 14, fuss + sin(a) * h * 0.3));
+      const flug = 0.9;
+      leute.push({ art: floor(random() * ARTEN), x: fertig ? zx : cx, y: fertig ? zy : mund, zx, zy, flug: fertig ? 0 : flug, vx: (zx - cx) / flug, vy: 0, takt: random() * 9, schreck: 0, heim: false });
+    };
+    while (leute.length < 4) spucke(true);
+    seitSpuck += dt;
+    if (steht()) while (leute.length < 11) spucke(true);
+    else if (ruhe > 1 && seitSpuck > 0.7 && leute.length < (w <= 700 ? 14 : 26)) {
+      seitSpuck = 0;
+      spucke();
+    }
+
+    const schatten = (x: number, y: number, r: number) => {
+      g.fillStyle = 'rgba(16,12,18,.35)';
       g.beginPath();
-      g.ellipse(x, y, a, b, 0, 0, 2 * PI);
+      g.ellipse(x, y, r, r * 0.3, 0, 0, 2 * PI);
       g.fill();
     };
+    const zeichne: [number, () => void][] = [];
+    leute = leute.filter((q) => {
+      q.takt += dt * 11;
+      let hoch = 0;
+      if (q.flug > 0) {
+        const l = 1 - (q.flug -= dt) / 0.9;
+        q.x = cx + (q.zx - cx) * min(1, l);
+        q.y = q.zy;
+        hoch = sin(min(1, l) * PI) * m * 0.75 + (1 - min(1, l)) * max(0, q.zy - mund);
+      } else if (q.schreck > 0) q.schreck -= dt;
+      else {
+        const zx = q.heim ? cx : q.zx;
+        const zy = q.heim ? fuss : q.zy;
+        const weit = hypot(zx - q.x, zy - q.y);
+        const v = (q.heim ? 420 : 46) * klein * dt;
+        if (weit < 8) {
+          if (q.heim) return false; // wieder im Kessel
+          q.zx = max(40, min(w - 40, q.x + (random() - 0.5) * 360));
+          q.zy = max(oben + m * 0.35, min(h - 14, q.y + (random() - 0.5) * 140));
+        } else {
+          q.x += ((zx - q.x) / weit) * min(v, weit);
+          q.y += ((zy - q.y) / weit) * min(v, weit);
+        }
+      }
+      const spalte = q.schreck > 0 ? 7 : floor(q.takt) % 7;
+      const links = (q.heim ? cx : q.zx) < q.x;
+      zeichne.push([q.y, () => {
+        schatten(q.x, q.y - 3, 26 * klein);
+        g.save();
+        g.translate(q.x, q.y - hoch);
+        if (links) g.scale(-1, 1);
+        g.drawImage(diener, spalte * 168, q.art * 150, 168, 150, -84 * klein, -140 * klein, 168 * klein, 150 * klein);
+        g.restore();
+      }]);
+      return true;
+    });
+    zeichne.push([fuss, () => {
+      schatten(cx, fuss - 4, m * 0.32);
+      const stufe = min(3, floor(glut * 4));
+      const breit = (m * 273) / 253;
+      g.drawImage(kessel, (floor(t * (8 + stufe * 4)) % 8) * 273, stufe * 253, 273, 253, cx - breit / 2, fuss - m * 0.945, breit, m);
+    }]);
+    zeichne.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
 
-    oval(cx, unten + 6, w * 0.62, h * 0.17, '#1c1630');
-    g.fillStyle = '#352a52';
-    for (let i = 0; i < 16; i++) {
-      const x = zufall(i + 40) * w;
-      if (Math.abs(x - cx) < k * 1.5) continue;
-      const y = h * (0.82 + zufall(i) * 0.16);
-      const r = 8 + zufall(i + 3) * 20;
-      g.beginPath();
-      g.moveTo(x - r, y);
-      g.lineTo(x - r * 0.5, y - r * 0.9);
-      g.lineTo(x + r * 0.6, y - r * 0.7);
-      g.lineTo(x + r, y);
-      g.fill();
-    }
-    const schein = g.createRadialGradient(cx, rand, 0, cx, rand, k * (1.9 + glut));
-    schein.addColorStop(0, `rgba(95,232,90,${0.3 + glut * 0.15})`);
-    schein.addColorStop(1, 'rgba(95,232,90,0)');
-    g.fillStyle = schein;
+    // Außerhalb des Kreises um den Kessel bleibt alles grau.
+    const weit = hypot(w, h) * (0.08 + glut * glut * 0.75);
+    const grau = g.createRadialGradient(cx, fuss - m * 0.3, max(0, weit * 0.82), cx, fuss - m * 0.3, weit);
+    grau.addColorStop(0, 'rgba(128,128,128,0)');
+    grau.addColorStop(1, 'rgba(128,128,128,1)');
+    g.globalCompositeOperation = 'saturation';
+    g.fillStyle = grau;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+    // Oben und am Rand dunkel wie ein alter Stummfilm, das trägt auch die Schrift.
+    const dunkel = g.createLinearGradient(0, 0, 0, h);
+    dunkel.addColorStop(0, 'rgba(22,14,22,.88)');
+    dunkel.addColorStop(min(0.9, oben / h), 'rgba(22,14,22,.62)');
+    dunkel.addColorStop(min(1, oben / h + 0.22), 'rgba(22,14,22,0)');
+    g.fillStyle = dunkel;
+    g.fillRect(0, 0, w, h);
+    const rand = g.createRadialGradient(cx, h * 0.55, hypot(w, h) * 0.32, cx, h * 0.55, hypot(w, h) * 0.58);
+    rand.addColorStop(0, 'rgba(22,14,22,0)');
+    rand.addColorStop(1, 'rgba(22,14,22,.75)');
+    g.fillStyle = rand;
     g.fillRect(0, 0, w, h);
 
-    for (let i = 0; i < 11; i++) {
-      const x = cx + (i - 5) * k * 0.16;
-      const l = k * (0.24 + 0.12 * sin(t * 6 + i * 2));
-      g.fillStyle = i % 2 ? '#ff731a' : '#ffb83d';
-      g.beginPath();
-      g.moveTo(x - k * 0.09, unten + 8);
-      g.quadraticCurveTo(x - k * 0.08, unten - l * 0.4, x + sin(t * 5 + i) * 4, unten - l);
-      g.quadraticCurveTo(x + k * 0.08, unten - l * 0.4, x + k * 0.09, unten + 8);
-      g.fill();
-    }
-
-    // Bauch, Glanz links, glühende Risse
-    g.fillStyle = '#292938';
-    g.beginPath();
-    g.moveTo(cx - k * 0.9, rand);
-    g.bezierCurveTo(cx - k * 1.25, unten - k * 0.25, cx - k * 0.6, unten - k * 0.08, cx, unten - k * 0.08);
-    g.bezierCurveTo(cx + k * 0.6, unten - k * 0.08, cx + k * 1.25, unten - k * 0.25, cx + k * 0.9, rand);
-    g.fill();
-    g.fillStyle = '#3d3b52';
-    g.beginPath();
-    g.moveTo(cx - k * 0.8, rand + k * 0.1);
-    g.bezierCurveTo(cx - k * 1.02, unten - k * 0.4, cx - k * 0.7, unten - k * 0.25, cx - k * 0.55, unten - k * 0.2);
-    g.bezierCurveTo(cx - k * 0.8, unten - k * 0.5, cx - k * 0.7, rand + k * 0.3, cx - k * 0.62, rand + k * 0.1);
-    g.fill();
-    g.strokeStyle = '#ff4a2e';
-    g.lineWidth = k * 0.025;
-    g.lineJoin = 'round';
-    g.globalAlpha = 0.55 + 0.45 * glut;
-    for (let i = 0; i < 6; i++) {
-      const u = (i - 2.5) * 0.33;
-      const x = cx + u * k * 0.95;
-      const y = rand + k * (0.36 + 0.07 * (i % 2)) + k * 0.12 * (1 - u * u);
-      const s = i % 2 ? k : -k;
-      g.beginPath();
-      g.moveTo(x + s * 0.05, y);
-      g.lineTo(x - s * 0.03, y + k * 0.12);
-      g.lineTo(x + s * 0.04, y + k * 0.2);
-      g.lineTo(x - s * 0.05, y + k * 0.36);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-
-    oval(cx, rand, k, k * 0.24, '#4d4a66');
-    oval(cx, rand, k * 0.86, k * 0.18, '#1f5c2c');
-    oval(cx, rand + k * 0.03 - glut * k * 0.05, k * 0.84, k * 0.15, '#5fe85a');
-    const steigen = min(k * (0.25 + glut * 0.9), max(0, platz - k * 1.15));
-    for (let i = 0; i < 9 + glut * 12; i++) {
-      const l = (t * (0.35 + zufall(i) * 0.4) + zufall(i + 6)) % 1;
-      const x = cx + (zufall(i + 11) - 0.5) * k * 1.4 + sin(t * 2 + i) * 5;
-      const y = rand - l * steigen;
-      const r = k * (0.03 + zufall(i + 2) * 0.07);
-      g.globalAlpha = 1 - l * l;
-      oval(x, y, r, r, '#8dff7d');
-      oval(x - r * 0.3, y - r * 0.3, r * 0.24, r * 0.24, '#eaffdf');
-    }
-    g.globalAlpha = 1;
-
     // Wer lange genug nichts tut, bekommt Gold aus dem Kessel. Es bleibt unter dem Text.
-    if (sieg && gold.length < 70) gold.push({ x: cx + (Math.random() - 0.5) * k, y: rand, vx: (Math.random() - 0.5) * w * 0.9, vy: -Math.sqrt(2.2 * h * max(40, platz - k * 1.15) * (0.4 + 0.6 * Math.random())), dreh: Math.random() * 6 });
-    gold = gold.filter((m) => {
-      m.vy += h * 1.1 * dt;
-      m.x += m.vx * dt;
-      m.y += m.vy * dt;
-      m.dreh += dt * 7;
-      const r = k * 0.07;
-      const a = r * Math.abs(sin(m.dreh)) + 1.5;
-      oval(m.x, m.y, a, r, '#b8791c');
-      oval(m.x, m.y, a * 0.8, r * 0.8, '#ffd159');
-      return m.y < h + r;
+    if (sieg && gold.length < 70) gold.push({ x: cx + (random() - 0.5) * m * 0.4, y: mund, vx: (random() - 0.5) * w * 0.9, vy: -Math.sqrt(2.2 * h * max(30, mund - oben) * (0.4 + 0.6 * random())), dreh: random() * 6 });
+    gold = gold.filter((q) => {
+      q.vy += h * 1.1 * dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.dreh += dt * 7;
+      const r = m * 0.045;
+      const a = r * Math.abs(sin(q.dreh)) + 2;
+      for (const [f, k] of [['#1a1218', 1.25], ['#ffc93a', 1], ['#fff0a8', 0.45]] as const) {
+        g.fillStyle = f;
+        g.beginPath();
+        g.ellipse(q.x, q.y, a * k, r * k, 0, 0, 2 * PI);
+        g.fill();
+      }
+      return q.y < h + r;
     });
   });
+  const wiese = lade(canvas.dataset.wiese!, neu);
+  const kessel = lade(canvas.dataset.kessel!, neu);
+  const diener = lade(canvas.dataset.diener!, neu);
   document.fonts.ready.then(neu); // Die Schrift kann den Text umbrechen, daran hängt die Größe des Kessels.
 </script>
 <style is:global>
   [data-projekt='nichts-tun'] {
-    --grund: #120d1f; --tinte: #edebff; --leiste: #1a142e; --akzent: #5fe85a; --auf-akzent: #120d1f;
-    --schrift: 'Open Sans Variable', sans-serif; --titel: 'Lilita One', sans-serif;
+    --grund: #1a1218; --tinte: #f9f0dc; --leiste: #1a1218; --akzent: #ffc93a; --auf-akzent: #1a1218;
+    --schrift: 'Open Sans Variable', sans-serif; --titel: 'Lobster', cursive;
   }
 
-  #nichts-tun .leiste a { font: 1.125rem var(--titel); color: #adffb0; }
-  #nichts-tun .leiste a[aria-current] { color: #120d1f; border-radius: 0 0 18px 18px; }
+  #nichts-tun .leiste { border-bottom: 4px solid #f6ebd2; }
+  #nichts-tun .leiste a { font: 1.25rem var(--titel); }
+  #nichts-tun .leiste a[aria-current] { border-radius: 0 0 14px 14px; box-shadow: 0 0 0 3px #f6ebd2; }
   #nichts-tun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #nichts-tun .erster { align-items: start; justify-items: center; text-align: center; padding-top: calc(var(--hoehe) + min(9vh, 4.625rem)); padding-bottom: 45vh; }
-  #nichts-tun h2 { max-width: 11em; font-size: clamp(2.5rem, min(6vw, 11vh), 5.25rem); font-weight: 400; color: #ffd159; margin: 0.5rem 0 0.875rem; }
+  #nichts-tun .erster { align-items: start; justify-items: center; text-align: center; padding-top: calc(var(--hoehe) + min(6vh, 3.5rem)); padding-bottom: 45vh; pointer-events: none; }
+  #nichts-tun h2 { max-width: 12em; font-size: clamp(2.75rem, min(7vw, 12vh), 6.5rem); font-weight: 400; line-height: 1; color: #ffc93a; margin: 0.25rem 0 0.75rem; text-shadow: 0 3px 0 #1a1218, 3px 0 0 #1a1218, -3px 0 0 #1a1218, 0 -3px 0 #1a1218, 0 8px 0 #1a1218; }
   #nichts-tun .satz { margin-inline: auto; }
-  #nichts-tun .bald { color: #adffb0; font-weight: 600; }
-  #nichts-tun .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #1a142e; border-color: #5fe85a; border-radius: 18px; }
-  #nichts-tun .stand { position: absolute; z-index: 2; left: max(5vw, 1.25rem); bottom: 1.25rem; font: 1.25rem/2.75rem var(--titel); color: #adffb0; pointer-events: none; }
-  #nichts-tun .stand.sieg { color: #ffd159; }
+  #nichts-tun .bald { font-weight: 600; }
+  #nichts-tun .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #2a2026; border: 3px solid #f6ebd2; border-radius: 14px; }
+  #nichts-tun .stand { position: absolute; z-index: 2; left: max(5vw, 1.25rem); bottom: 1.25rem; padding: 0 1rem; border: 3px solid #1a1218; border-radius: 14px; background: #f6ebd2; color: #1a1218; font: 1.375rem/2.5rem var(--titel); pointer-events: none; }
+  #nichts-tun .stand:empty { display: none; }
+  #nichts-tun .stand.sieg { background: #ffc93a; }
 
-  /* Der Name blubbert hoch. */
   @media screen {
-    html.morph:not(.ruhig) #nichts-tun h2 { transition: scale 0.7s cubic-bezier(0.3, 1.9, 0.5, 1), translate 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); }
-    html.morph:not(.ruhig) #nichts-tun:not(.da) h2 { scale: 0.5; translate: 0 30vh; transition: scale 0s 1s, translate 0s 1s; }
+    /* Der Name hüpft herein. */
+    html.morph:not(.ruhig) #nichts-tun h2 { transition: scale 0.7s cubic-bezier(0.3, 1.9, 0.5, 1), rotate 0.7s cubic-bezier(0.3, 1.9, 0.5, 1); }
+    html.morph:not(.ruhig) #nichts-tun:not(.da) h2 { scale: 0.4; rotate: -12deg; transition: scale 0s 1s, rotate 0s 1s; }
   }
 
   @media (max-width: 700px) {
-    #nichts-tun .leiste a { font-size: 0.875rem; }
-    #nichts-tun .stand { bottom: 4.25rem; font-size: 1rem; }
+    #nichts-tun .leiste a { font-size: 1rem; }
+    #nichts-tun .stand { bottom: 4.75rem; font-size: 1.125rem; }
   }
 </style>

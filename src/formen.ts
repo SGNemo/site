@@ -1,7 +1,10 @@
+import { tafelEcken, tafelOben } from './tafeln.ts';
+
 /**
  * Wie sich die Seite in ein Projekt verwandelt. `pfad` schneidet das neue Projekt aus (0 = noch nichts zu sehen,
  * 1 = alles), `rand` malt darüber, was an der Kante passiert. Beide hängen nur vom Fortschritt ab, darum läuft
  * die Verwandlung beim Zurückscrollen rückwärts. Ein Projekt ohne Eintrag bekommt den Kreis.
+ * Vom und zum Einstieg gilt für alle `ausTafel`.
  */
 export interface Form {
   pfad(p: number, w: number, h: number): string;
@@ -237,14 +240,61 @@ const schleim: Form = {
   },
 };
 
-/** End my suffering: ein Strich, dann geht es auf. */
-const spalt: Form = {
-  pfad(p, w, h) {
-    const b = weich(klemm(p / 0.4)) * w;
-    const hh = 4 + klemm((p - 0.4) / 0.6) ** 3 * h * 1.01;
-    return `M${f((w - b) / 2)} ${f((h - hh) / 2)}h${f(b)}v${f(hh)}h${f(-b)}Z`;
+/** End my suffering: Glut frisst Löcher in die Seite. */
+const herde = [[0.62, 0.66, 0], [0.2, 0.4, 0.12], [0.86, 0.28, 0.18], [0.38, 0.92, 0.2], [0.05, 0.85, 0.3], [0.5, 0.12, 0.28]];
+const glutLoecher = (p: number, w: number, h: number) =>
+  herde.flatMap(([x, y, ab], k) => {
+    const r = klemm((p - ab) / (0.98 - ab)) ** 1.6 * hypot(w, h) * 0.68;
+    if (r < 2) return [];
+    return [Array.from({ length: 56 }, (_, i) => {
+      const u = (i / 56) * 2 * PI;
+      const zackig = 1 + 0.09 * sin(u * 5 + k) + 0.05 * sin(u * 11 + k * 3) + 0.05 * (zufall(i + k * 60) - 0.5);
+      return [x * w + cos(u) * r * zackig, y * h + sin(u) * r * zackig];
+    })];
+  });
+const zug = (ecken: number[][]) => `M${ecken.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}Z`;
+const glut: Form = {
+  pfad: (p, w, h) => glutLoecher(p, w, h).map(zug).join(''),
+  rand(g, p, w, h) {
+    const alle = glutLoecher(p, w, h);
+    const weg = new Path2D(alle.map(zug).join(''));
+    g.lineJoin = 'round';
+    for (const [breit, farbe] of [[54, 'rgba(20,8,4,.55)'], [34, '#1a0d08'], [16, '#d8430f'], [8, '#ffb347']] as const) {
+      g.lineWidth = breit;
+      g.strokeStyle = farbe;
+      g.stroke(weg);
+    }
+    g.globalCompositeOperation = 'destination-out';
+    g.fill(weg);
+    g.globalCompositeOperation = 'source-over';
+    alle.forEach((ecken, k) => ecken.forEach(([x, y], i) => {
+      if (i % 4) return;
+      const l = (p * 5 + zufall(i + k * 9)) % 1;
+      g.globalAlpha = 1 - l;
+      g.fillStyle = i % 8 ? '#ff8a2a' : '#ffe09a';
+      g.fillRect(x + sin(l * 7 + i) * 18, y - l * 120, 5, 5);
+    }));
   },
 };
 
-const formen: Record<string, Form> = { nemo, kruemelbruch: bloecke, ameisen: gaenge, 'nichts-tun': schleim, suffering: spalt };
+/** Vom Einstieg aus: Die Tafel des Projekts wächst zur ganzen Seite. Zurück schrumpft die Seite auf ihre Tafel.
+ * `oben` legt fest, wo die Tafeln anfangen. Ohne Angabe gilt, wo sie gerade stehen. */
+export function ausTafel(id: string, zurueck: boolean, oben?: number): Form {
+  const ecken = (p: number, w: number, h: number) => {
+    const ganz = [[-20, -20], [w + 20, -20], [w + 20, h + 20], [-20, h + 20]];
+    const l = weich(zurueck ? 1 - p : p);
+    return tafelEcken(id, oben ?? tafelOben()).map(([x, y], i) => [zwischen(x, ganz[i][0], l), zwischen(y, ganz[i][1], l)]);
+  };
+  return {
+    pfad: (p, w, h) => (zurueck ? `M-20 -20H${w + 20}V${h + 20}H-20Z${zug(ecken(p, w, h).reverse())}` : zug(ecken(p, w, h))),
+    rand(g, p, w, h) {
+      g.strokeStyle = '#fbf3df';
+      g.lineWidth = 12;
+      g.lineJoin = 'miter';
+      g.stroke(new Path2D(zug(ecken(p, w, h))));
+    },
+  };
+}
+
+const formen: Record<string, Form> = { nemo, kruemelbruch: bloecke, ameisen: gaenge, 'nichts-tun': schleim, suffering: glut };
 export const form = (id: string): Form => formen[id] ?? welle;
