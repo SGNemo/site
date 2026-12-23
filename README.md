@@ -16,7 +16,9 @@ Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stim
 ## Befehle
 `npm install`, dann `npm run dev` (Vorschau), `npm run check` (Typen und Tests), `npm run build` (nach `dist/`).
 
-## Cloudflare Pages
-Produktionszweig `main`, Build-Befehl `npm ci && npm run build`, Ausgabe `dist`. In Production müssen `IMPRESSUM_NAME`, `IMPRESSUM_STREET` und `IMPRESSUM_POSTCODE_CITY` gesetzt sein, sonst bricht der Build ab (`src/legal.js`).
+## Cloudflare
+Die Seite läuft als Worker `site` (`wrangler.jsonc`), der nur `dist/` ausliefert. Jeder Merge in `main` baut und veröffentlicht. Unter Settings → Build:
+- Build command `npm run build`, Deploy command `npx wrangler deploy`, Production branch `main`.
+- Build variables `IMPRESSUM_NAME`, `IMPRESSUM_STREET` und `IMPRESSUM_POSTCODE_CITY`. Fehlt eine, bricht der Build von `main` ab (`src/legal.js`). Unter „Variables and Secrets“ des Workers wirken sie nicht, die gelten erst zur Laufzeit.
 
 Die Domain `nemo-adhd-helper.online` erst umhängen, wenn die Nemo-Website unter `nemo.nemo-adhd-helper.online` läuft: `public/_redirects` leitet alle alten Adressen dorthin.
