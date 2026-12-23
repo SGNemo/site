@@ -1,6 +1,6 @@
 ---
 // Wald, Gestalten und Held: end-my-suffering/assets, dort „alles schwarz und gestochen, Farbe kommt nur mit dem Licht“.
-// dunkel.webp und hell.webp sind dieselbe Szene ohne und mit Licht, 1920 x 1080.
+// dunkel.webp und hell.webp sind dieselbe Szene ohne und mit Licht. Bilder und .json holt werkzeug/bilder.py neu.
 import '@fontsource/grenze-gotisch/latin-700.css';
 import '@fontsource/grenze/latin-500.css';
 import Abschnitt from '../components/Abschnitt.astro';
@@ -19,15 +19,12 @@ import figuren from '../assets/suffering/figuren.webp';
 <script>
   import { buehne, steht } from '../bewegung';
   import { lade } from '../teile/bilder';
+  import bogen from '../assets/suffering/figuren.json';
+  import ritter from '../assets/suffering/held.json';
+  import szene from '../assets/suffering/szene.json';
 
-  const BILD = [1920, 1080];
-  const FEUER = [1212, 775];
-  // Augenpaare im Dunkeln: Ort in der Szene, Abstand, Farbe
-  const AUGEN: [number, number, number, string][] = [
-    [800, 505, 13, '#ffd45a'], [1118, 478, 9, '#ff7a3a'], [575, 760, 9, '#ff5a4a'], [1660, 640, 14, '#ffd45a'], [905, 915, 24, '#8dffb0'],
-    [335, 668, 8, '#ffd45a'], [180, 330, 12, '#ff5a4a'], [1530, 868, 9, '#ff5a4a'], [1405, 300, 10, '#8dffb0'], [640, 300, 8, '#ffd45a'],
-  ];
-
+  const { groesse: BILD, feuer: FEUER, held: HELD, augen: AUGEN } = szene;
+  const GEIST = bogen.arten.findIndex((a) => a.name === 'irrlicht');
   const abschnitt = document.querySelector<HTMLElement>('#suffering')!;
   const canvas = abschnitt.querySelector('canvas')!;
   const schicht = document.createElement('canvas'); // nur das, was gerade im Licht liegt
@@ -52,10 +49,12 @@ import figuren from '../assets/suffering/figuren.webp';
     geist.y += (zy - geist.y) * k;
 
     const flackern = steht() ? 0 : Math.sin(zeit * 11) * 0.02 + Math.sin(zeit * 17.3) * 0.015;
-    const quellen: [number, number, number, number][] = [
-      [FEUER[0], FEUER[1], 430 * (1 + flackern), 1],
-      [geist.x, geist.y, (w <= 700 ? 300 : 340) * (1 - flackern), 1],
-      ...lichter.map((l): [number, number, number, number] => [l.x, l.y, 250 * Math.min(1, l.t * 2.5) * (1 + flackern), 0.95]),
+    // Jedes Licht hat seine Farbe: Feuer, die Axt des Helden, das Irrlicht und die Fackeln der Besucher.
+    const quellen: [number, number, number, string][] = [
+      [FEUER[0], FEUER[1], 480 * (1 + flackern), '255,150,72'],
+      [HELD[0], HELD[1] - 130, 330, '150,105,255'],
+      [geist.x, geist.y, (w <= 700 ? 300 : 350) * (1 - flackern), '190,255,226'],
+      ...lichter.map((l): [number, number, number, string] => [l.x, l.y, 260 * Math.min(1, l.t * 2.5) * (1 + flackern), '255,176,92']),
     ];
 
     const d = canvas.width / w;
@@ -65,20 +64,24 @@ import figuren from '../assets/suffering/figuren.webp';
     }
     s2.setTransform(d * s, 0, 0, d * s, d * lage.x, d * lage.y);
     s2.globalCompositeOperation = 'source-over';
-    s2.clearRect(-9, -9, BILD[0] + 18, BILD[1] + 18);
-    for (const [x, y, r, a] of quellen) {
+    s2.fillStyle = '#000';
+    s2.fillRect(-9, -9, BILD[0] + 18, BILD[1] + 18);
+    s2.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, farbe] of quellen) {
       const v = s2.createRadialGradient(x, y, 0, x, y, r);
-      v.addColorStop(0, `rgba(0,0,0,${a})`);
-      v.addColorStop(0.45, `rgba(0,0,0,${a * 0.8})`);
-      v.addColorStop(1, 'rgba(0,0,0,0)');
+      v.addColorStop(0, `rgba(${farbe},1)`);
+      v.addColorStop(0.45, `rgba(${farbe},.72)`);
+      v.addColorStop(1, `rgba(${farbe},0)`);
       s2.fillStyle = v;
       s2.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
-    s2.globalCompositeOperation = 'source-in';
+    s2.globalCompositeOperation = 'multiply';
     s2.drawImage(tag, 0, 0);
 
     g.drawImage(nacht, lage.x, lage.y, BILD[0] * s, BILD[1] * s);
+    g.globalCompositeOperation = 'lighter';
     g.drawImage(schicht, 0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
     g.save();
     g.translate(lage.x, lage.y);
     g.scale(s, s);
@@ -93,11 +96,11 @@ import figuren from '../assets/suffering/figuren.webp';
       g.globalAlpha = 1;
     };
     g.globalCompositeOperation = 'lighter';
-    for (const [x, y, r] of quellen) glut(x, y, r * 0.7, x === geist.x ? '#1d6a5c' : '#8a3c10', 0.5);
+    for (const [x, y, r, farbe] of quellen) glut(x, y, r * 0.75, `rgba(${farbe},1)`, 0.16);
     g.globalCompositeOperation = 'source-over';
 
     // Augen gehen nur auf, wo es dunkel ist.
-    AUGEN.forEach(([x, y, a, farbe], i) => {
+    (AUGEN as [number, number, number, string][]).forEach(([x, y, a, farbe], i) => {
       const nah = Math.min(...quellen.map(([qx, qy, r]) => Math.hypot(qx - x, qy - y) / r));
       const blinzelt = (zeit * 0.37 + i * 0.29) % 1 < 0.05;
       const da = Math.max(0, Math.min(1, (nah - 0.6) * 3)) * (blinzelt ? 0 : 1);
@@ -137,9 +140,12 @@ import figuren from '../assets/suffering/figuren.webp';
       }
     g.globalAlpha = 1;
 
-    const atem = Math.sin(zeit * 2.2) * 0.012;
-    const hh = 330 * (1 + atem);
-    g.drawImage(held, 1330, 850 - hh, 270, hh);
+    // Der Held steht und atmet, alle paar Sekunden wirbelt er seine Axt.
+    const [hb, hh] = ritter.zelle;
+    const takt = zeit % 7;
+    const wirbel = takt > 5.2 ? Math.min(ritter.bilder - 1, Math.floor(((takt - 5.2) / 1.8) * ritter.bilder)) : 0;
+    const atem = 1 + Math.sin(zeit * 2.2) * 0.008;
+    g.drawImage(held, (wirbel % ritter.spalten) * hb, Math.floor(wirbel / ritter.spalten) * hh, hb, hh, HELD[0] - ritter.fuss[0], HELD[1] - ritter.fuss[1] * atem, hb, hh * atem);
 
     for (const l of lichter) {
       l.t += dt;
@@ -162,10 +168,11 @@ import figuren from '../assets/suffering/figuren.webp';
       g.restore();
     }
 
-    const bild = Math.floor(zeit * 6) % 4;
+    const [fb, fh] = bogen.zelle;
+    const bild = Math.floor(zeit * 6) % bogen.bilder;
     g.translate(geist.x, geist.y + 60 + Math.sin(zeit * 2.4) * 12);
-    if (geist.links) g.scale(-1, 1);
-    g.drawImage(figuren, bild * 190, 2 * 170, 190, 170, -108, -165, 190, 170);
+    if (geist.links === bogen.arten[GEIST].rechts) g.scale(-1, 1);
+    g.drawImage(figuren, bild * fb, GEIST * fh, fb, fh, -fb / 2, -bogen.fuss, fb, fh);
     g.restore();
   });
   const nacht = lade(canvas.dataset.dunkel!, neu);

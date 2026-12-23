@@ -22,6 +22,8 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   </div>
 </Abschnitt>
 <script>
+  import szene from '../assets/kruemelbruch/welt.json';
+  import bogen from '../assets/kruemelbruch/krumel.json';
   import { buehne, steht } from '../bewegung';
 
   // Blöcke je 16 px: Gras, dann drei Schichten zu 16 mit je zwölf Erz-Bildern.
@@ -30,7 +32,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   const ERZ = [62, 74, 86, 98, 110, 122]; // Kohle, Kupfer, Eisen, Türkis, Gold, Smaragd
   const REIHEN = 8;
   // Krümel: je Zeile eine Art, darin 6 Bilder Graben, 6 Laufen, 2 Jubeln.
-  const ARTEN = 6;
+  const ARTEN = bogen.arten;
   const FACH = [1, 3, 1, 5, 1, 3, 1, 10]; // so viel mal zählt eine Kugel, die hier landet
   const zufall = (n: number) => {
     const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -335,9 +337,9 @@ import krumel from '../assets/kruemelbruch/krumel.png';
 
   // Das Dorf im ersten Bild: Über dem Bild aus dem Spiel laufen echte Krümel, dazu Glut und Fackellicht.
   const dorf = document.querySelector<HTMLCanvasElement>('#kruemelbruch .dorf')!;
-  const BILD = [1280, 720];
-  const WEG = 441; // hier stehen die Füße im Bild
-  const LICHT = [[330, 500], [580, 500], [330, 615], [580, 615], [155, 340], [980, 405]];
+  const BILD = szene.groesse;
+  const WEG = szene.boden; // hier stehen die Füße im Bild
+  const LICHT = szene.licht;
   const leute = Array.from({ length: 7 }, (_, i) => ({ x: 640 + i * 90, ziel: 700 + i * 80, takt: i * 2, hopp: 0, pause: i * 0.7, nah: false, art: i % ARTEN }));
   let zeiger: [number, number] | undefined;
   let lauf = 0;

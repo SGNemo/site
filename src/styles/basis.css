@@ -34,7 +34,8 @@ button.knopf { background: none; color: inherit; font: inherit; cursor: pointer;
 .einstieg { --leiste: #fbf3df; --akzent: transparent; --auf-akzent: inherit; background: #fbf3df; color: #241a2e; display: grid; grid-template-rows: auto minmax(0, 1fr); padding-top: var(--hoehe); }
 .kopf { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 2rem; padding: clamp(0.5rem, 2vh, 1.5rem) max(3vw, 1.25rem) clamp(0.75rem, 2vh, 1.5rem); }
 h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.05; letter-spacing: -0.02em; font-weight: 400; }
-.kopf h1 { flex-basis: 100%; font-size: min(9.4vw, 24vh); line-height: 1; letter-spacing: 0; }
+.kopf h1 { font-size: min(5.6vw, 15vh); line-height: 1; font-weight: 800; }
+.kopf .wort { letter-spacing: 0; }
 .kopf p { font-size: 1.25rem; margin-right: auto; }
 .los { font-weight: 600; }
 .wort { display: inline-block; white-space: nowrap; }
@@ -62,7 +63,6 @@ h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.05; letter-spacing:
 .tor[data-projekt='kruemelbruch'] .name { font-weight: 400; color: #ffd166; }
 .tor[data-projekt='ameisen'] .schild { border-radius: 50% / 40%; background: #2b1a0d; padding-inline: 1.75rem; }
 .tor[data-projekt='ameisen'] .name { font-weight: 500; }
-.tor[data-projekt='nichts-tun'] { background: #3f7a5c; }
 .tor[data-projekt='nichts-tun'] .schild { border: 3px solid #f6ebd2; border-radius: 14px; }
 .tor[data-projekt='nichts-tun'] .name { font-size: clamp(1.125rem, 1.5vw, 1.875rem); font-weight: 400; color: #ffc93a; }
 .tor[data-projekt='suffering'] .schild { border: 2px solid #4b4258; border-radius: 6px; }
@@ -113,7 +113,7 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .schild { margin: 0; padding: 0.125rem 0.625rem 0.25rem; }
 }
 @media (max-width: 700px) {
-  .kopf h1 { font-size: min(17vw, 13vh); }
+  .kopf h1 { font-size: min(10.4vw, 9vh); }
   .kopf p { font-size: 1.0625rem; }
   .tor .art { font-size: 0.875rem; }
   .leiste a { font-size: 0.875rem; }

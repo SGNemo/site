@@ -18,15 +18,13 @@ const bild = (id: string) => {
   if (!b) throw new Error(`Für "${id}" fehlt das Bild in src/assets/home/`);
   return b.default;
 };
-const titel = 'Alles, was ich baue.';
-let n = 0;
 ---
 <header class="einstieg" id="start">
   <Leiste />
   <div class="kopf">
     <h1 tabindex="-1">
-      <span class="vorlesen">{titel}</span>
-      <span class="buchstaben" aria-hidden="true">{titel.split(' ').map((w) => <><span class="wort">{[...w].map((b) => <i class={`stil${n++ * 3 % 5}`}>{b}</i>)}</span>{' '}</>)}</span>
+      <span class="vorlesen">Alles, was ich baue.</span>
+      <span class="buchstaben" aria-hidden="true">Alles, was ich <span class="wort">{[...'baue.'].map((b, k) => <i class={`stil${[0, 3, 1, 4, 2][k]}`}>{b}</i>)}</span></span>
     </h1>
     <p>Jedes Projekt ist eine eigene Welt. <span class="los">Scroll los, sie gehen ineinander über.</span></p>
     <Bewegung />
@@ -177,7 +175,7 @@ let n = 0;
     if (!laedt()) clearInterval(wart);
   }, 300);
 
-  // Die Überschrift wechselt Buchstabe für Buchstabe den Stil, unter dem Zeiger sofort.
+  // Das letzte Wort der Überschrift wechselt Buchstabe für Buchstabe den Stil, unter dem Zeiger sofort.
   const lettern = [...einstieg.querySelectorAll<HTMLElement>('.buchstaben i')];
   const dreh = (el: HTMLElement) => {
     const alt = Number(el.className.slice(-1));
@@ -187,5 +185,5 @@ let n = 0;
   for (const el of lettern) el.addEventListener('pointerenter', () => dreh(el));
   setInterval(() => {
     if (!steht() && !einstieg.classList.contains('verdeckt') && document.visibilityState === 'visible') dreh(lettern[Math.floor(Math.random() * lettern.length)]);
-  }, 700);
+  }, 1800);
 </script>
