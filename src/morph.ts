@@ -57,6 +57,10 @@ function setzeAktiv(k: number) {
     s.leiste.inert = i !== k;
     s.seite.classList.toggle('da', i === k);
   });
+  // Auf schmalen Fenstern lässt sich die Leiste schieben. Der offene Eintrag soll zu sehen sein.
+  const { leiste } = szenen[k];
+  const eintrag = leiste.querySelector<HTMLElement>('[aria-current]')!;
+  leiste.scrollLeft = k ? eintrag.offsetLeft + eintrag.offsetWidth / 2 - leiste.clientWidth / 2 : 0;
 }
 
 /** Was ganz unter dem nächsten Abschnitt liegt oder noch gar nicht aufgegangen ist, malt nicht weiter. */

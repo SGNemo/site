@@ -25,9 +25,13 @@ python3 werkzeug/bilder.py suffering ../end-my-suffering
 python3 werkzeug/bilder.py nichts-tun ../Do-nothing-and-still-Win
 python3 werkzeug/bilder.py kruemelbruch ../game.exe
 python3 werkzeug/bilder.py ameisen ../AntsEverywhere
+python3 werkzeug/bilder.py kiosk ../nur-kurz-zum-kiosk
+python3 werkzeug/bilder.py walzwerk ../walzwerk
 ```
 
-Einstieg und Abschnitt nehmen dieselben Dateien. Größe und Anzahl der Figuren stehen in der `.json` neben dem Bild, der Code liest sie von dort. Nur die Reihenfolge der Blöcke von Krümelbruch (`block.png`) steht doppelt, in `bilder.py` und oben im Skript von `kruemelbruch.astro`. Wer ein einzelnes Bild tauscht, behält den Dateinamen und passt bei anderen Maßen die `.json` an. Das Dorf von Krümelbruch fotografiert `werkzeug/dorf.mjs`, die Wiese von Brew Another Day `werkzeug/wiese.gd` (ruft `bilder.py` auf, braucht Godot).
+Einstieg und Abschnitt nehmen dieselben Dateien. Größe und Anzahl der Figuren stehen in der `.json` neben dem Bild, der Code liest sie von dort. Nur die Reihenfolge der Blöcke von Krümelbruch (`block.png`) steht doppelt, in `bilder.py` und oben im Skript von `kruemelbruch.astro`. Wer ein einzelnes Bild tauscht, behält den Dateinamen und passt bei anderen Maßen die `.json` an. Das Dorf von Krümelbruch fotografiert `werkzeug/dorf.mjs`, die Wiese von Brew Another Day `werkzeug/wiese.gd` (ruft `bilder.py` auf, braucht Godot). Stadt und Teilchen von Reaktor holt `werkzeug/stadt.mjs` aus dem laufenden Spiel.
+
+Der Abschnitt „Streng geheim“ ist ein Platzhalter. Er verrät nichts über das Projekt, auch nicht in Code, Dateinamen oder Commits.
 
 ## Teaser und voller Abschnitt
 Ein Teaser zeigt „Kommt bald“, den Namen, einen Satz und höchstens ein Stimmungsbild. Keine Features, Screenshots oder Termine. Ist das Projekt so weit: im Eintrag `typ: 'voll'` setzen, `art` und `links` ergänzen, in der Projektdatei weitere Slots füllen (`titel`, `zusatz`, `neben`, Inhalt darunter). Das Aussehen bleibt.

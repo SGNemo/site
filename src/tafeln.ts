@@ -1,6 +1,6 @@
 /**
- * Die Tafeln im Einstieg: Jedes Projekt ist ein schräger Streifen in seinem eigenen Stil, auf schmalen Fenstern ein
- * Querband. Hier steht nur ihre Lage. Gemalt werden sie in Einstieg.astro, die Verwandlung beginnt bei ihnen.
+ * Die Tafeln im Einstieg: Jedes Projekt ist ein schräger Streifen in seinem eigenen Stil, ab sieben Projekten in zwei Reihen, auf schmalen
+ * Fenstern ein Querband. Hier steht nur ihre Lage. Gemalt werden sie in Einstieg.astro, die Verwandlung beginnt bei ihnen.
  */
 export type Ecke = [number, number];
 
@@ -19,12 +19,25 @@ export function stelleAuf(el: HTMLElement, ids: string[]) {
 
 export const quer = () => matchMedia('(max-width: 900px)').matches;
 
+/** Die Tafeln je Reihe. Eine Reihe läuft von `von` bis vor `bis`. */
+export function reihen(): { von: number; bis: number }[] {
+  const n = gewichte.length;
+  if (quer() || n < 7) return [{ von: 0, bis: n }];
+  const halb = Math.ceil(n / 2);
+  return [{ von: 0, bis: halb }, { von: halb, bis: n }];
+}
+
 /** Ecken der Tafel `k` links oben, rechts oben, rechts unten, links unten, im Feld der Breite `w` und Höhe `h`. */
 export function ecken(k: number, w: number, h: number): Ecke[] {
-  const summe = gewichte.reduce((a, b) => a + b, 0);
-  const vor = gewichte.slice(0, k).reduce((a, b) => a + b, 0) / summe;
+  const alle = reihen();
+  const r = alle.findIndex((q) => k < q.bis);
+  const { von, bis } = alle[r];
+  const reihe = gewichte.slice(von, bis);
+  const summe = reihe.reduce((a, b) => a + b, 0);
+  const vor = reihe.slice(0, k - von).reduce((a, b) => a + b, 0) / summe;
   const nach = vor + gewichte[k] / summe;
-  const letzte = k === gewichte.length - 1;
+  const erste = k === von;
+  const letzte = k === bis - 1;
   const l = LUFT / 2;
   if (quer()) {
     const schief = 9;
@@ -32,10 +45,12 @@ export function ecken(k: number, w: number, h: number): Ecke[] {
     const unten = letzte ? h + schief : nach * h - l;
     return [[-9, oben + (k ? schief : 0)], [w + 9, oben - schief], [w + 9, unten - schief], [-9, unten + (letzte ? 0 : schief)]];
   }
-  const schief = h * 0.07;
-  const links = k ? vor * w + l : -schief - 9;
+  const oben = r ? (h * r) / alle.length + l : -2;
+  const unten = r < alle.length - 1 ? (h * (r + 1)) / alle.length - l : h + 2;
+  const schief = (h / alle.length) * 0.07;
+  const links = erste ? -schief - 9 : vor * w + l;
   const rechts = letzte ? w + schief + 9 : nach * w - l;
-  return [[links + schief, -2], [rechts + schief, -2], [rechts - schief, h + 2], [links - schief, h + 2]];
+  return [[links + schief, oben], [rechts + schief, oben], [rechts - schief, unten], [links - schief, unten]];
 }
 
 /** Wo die Tafeln im Fenster gerade anfangen. Ist der Einstieg höher als das Fenster, ist er beim Verwandeln schon ein Stück weg. */

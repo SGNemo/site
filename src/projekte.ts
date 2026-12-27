@@ -77,4 +77,32 @@ export const projekte: Projekt[] = [
     kurz: 'Suffering',
     satz: 'Vier von ihnen warten schon auf dich.',
   },
+  {
+    id: 'reaktor',
+    typ: 'teaser',
+    name: 'Reaktor',
+    kurz: 'Reaktor',
+    satz: 'Die ganze Stadt ist dunkel. Noch.',
+  },
+  {
+    id: 'kiosk',
+    typ: 'teaser',
+    name: 'Nur kurz zum Kiosk',
+    kurz: 'Kiosk',
+    satz: 'Kopfhörer auf, Blick aufs Handy. Was soll schon passieren?',
+  },
+  {
+    id: 'walzwerk',
+    typ: 'teaser',
+    name: 'Walzwerk',
+    kurz: 'Walzwerk',
+    satz: 'Der Ofen glüht schon, die Walzen laufen warm.',
+  },
+  {
+    id: 'geheim',
+    typ: 'teaser',
+    name: 'Streng geheim',
+    kurz: 'Geheim',
+    satz: 'Nein, auch keinen Tipp.',
+  },
 ];

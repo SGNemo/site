@@ -1,0 +1,199 @@
+---
+// Drei Welten auf drei Walzen: Walzwerk, geholt mit werkzeug/bilder.py. Die ganze Seite ist das Walzenbild, ein Klick dreht.
+import '@fontsource/alfa-slab-one/latin-400.css';
+import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
+import glut from '../assets/walzwerk/glut.webp';
+import glutFigur from '../assets/walzwerk/glut-figur.webp';
+import juwelen from '../assets/walzwerk/juwelen.webp';
+import juwelenFigur from '../assets/walzwerk/juwelen-figur.webp';
+import wildwuchs from '../assets/walzwerk/wildwuchs.webp';
+import wildwuchsFigur from '../assets/walzwerk/wildwuchs-figur.webp';
+import zeichen from '../assets/walzwerk/zeichen.webp';
+const bilder = [glut, juwelen, wildwuchs, glutFigur, juwelenFigur, wildwuchsFigur, zeichen].map((b) => b.src);
+---
+<Abschnitt id="walzwerk">
+  <Fragment slot="bild">
+    <canvas data-bilder={JSON.stringify(bilder)} aria-hidden="true"></canvas>
+    <Bewegung />
+  </Fragment>
+</Abschnitt>
+<script>
+  import { buehne, steht } from '../bewegung';
+  import { da, lade } from '../teile/bilder';
+
+  const { max, min, sin, floor, random, PI } = Math;
+  const abschnitt = document.querySelector<HTMLElement>('#walzwerk')!;
+  const canvas = abschnitt.querySelector('canvas')!;
+  const text = abschnitt.querySelector<HTMLElement>('.text')!;
+
+  // `ort` zählt Felder, ganze Zahlen stehen genau im Bild. Feld n zeigt Welt n % 3.
+  const walzen = [0, 1, 2].map((k) => ({ ort: k, von: k, ziel: k, start: 0, dauer: 1, hopp: 0, dreht: false }));
+  let t = 0;
+  let naechster = 4;
+  let regen: { x: number; y: number; vx: number; vy: number; dreh: number; z: number; welt: number }[] = [];
+  let jubel = 0;
+
+  const rest = (n: number) => ((n % 3) + 3) % 3;
+  function drehe() {
+    if (walzen.some((q) => q.dreht)) return;
+    const gleich = random() < 0.4;
+    const wohin = floor(random() * 3);
+    walzen.forEach((q, k) => {
+      const welt = gleich ? wohin : floor(random() * 3);
+      q.von = q.ort = rest(q.ort);
+      q.ziel = 9 + k * 3 + welt;
+      q.start = t;
+      q.dauer = 1.5 + k * 0.55;
+      q.dreht = true;
+    });
+  }
+
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    if (![...hinten, ...figur, zeichen].every(da)) return;
+    t += dt;
+    jubel = max(0, jubel - dt);
+    if (!steht() && t > naechster) {
+      drehe();
+      naechster = t + 7;
+    }
+    const oben = 56; // Höhe der Leiste
+    const feld = h - oben;
+    const b = w / 3;
+    const schild = h - text.offsetTop; // so hoch steht das Schild von unten
+
+    const hochkant = b < feld * 0.4;
+
+    walzen.forEach((q, k) => {
+      let tempo = 0;
+      if (q.dreht) {
+        const l = min(1, (t - q.start) / q.dauer);
+        const alt = q.ort;
+        // Schießt ein Stück übers Ziel und fällt zurück.
+        const e = l < 0.86 ? 1.03 * (1 - (1 - l / 0.86) ** 2.2) : 1.03 - 0.03 * sin(((l - 0.86) / 0.14) * PI / 2);
+        q.ort = q.von + (q.ziel - q.von) * e;
+        tempo = dt ? min(1, (q.ort - alt) / dt / 6) : 0;
+        if (l >= 1) {
+          q.ort = q.ziel;
+          q.dreht = false;
+          q.hopp = 1;
+          if (k === 2 && walzen.every((v) => rest(v.ziel) === rest(q.ziel))) jubel = 2.6;
+        }
+      }
+      q.hopp = max(0, q.hopp - dt * 1.6);
+      g.save();
+      g.beginPath();
+      g.rect(k * b, oben, b, feld);
+      g.clip();
+      const unten = floor(q.ort);
+      for (const n of [unten, unten + 1]) {
+        const welt = rest(n);
+        const y = oben + (q.ort - n) * feld;
+        const bild = hinten[welt];
+        const s = max(b / bild.naturalWidth, feld / bild.naturalHeight) * 1.02;
+        g.drawImage(bild, k * b + (b - bild.naturalWidth * s) / 2, y + (feld - bild.naturalHeight * s) / 2, bild.naturalWidth * s, bild.naturalHeight * s);
+        // Zeichen schweben hinter der Figur.
+        const m = min(b * 0.3, h * 0.13);
+        for (let i = 0; i < 5; i++) {
+          const [zx, zy] = [[0.16, 0.2], [0.82, 0.13], [0.5, 0.08], [0.1, 0.48], [0.9, 0.42]][i];
+          const sy = sin(t * 1.4 + i * 2 + k) * h * 0.012;
+          g.save();
+          g.translate(k * b + zx * b, y + zy * feld + sy);
+          g.rotate(sin(t * 0.9 + i + k) * 0.12);
+          g.globalAlpha = 1 - tempo * 0.7;
+          g.drawImage(zeichen, ((i * 3 + k) % 7) * 160, welt * 160, 160, 160, -m / 2, -m / 2, m, m);
+          g.restore();
+        }
+        const f = figur[welt];
+        const wild = jubel > 0 ? Math.abs(sin(t * 9 + k)) : sin(min(1, q.hopp) * PI);
+        const atmet = 1 + 0.008 * sin(t * 2.2 + k);
+        const fh = min(feld * 0.74, (b * (hochkant ? 2.1 : 1.12) * f.naturalHeight) / f.naturalWidth);
+        const fb = (fh * f.naturalWidth) / f.naturalHeight;
+        // Nur das Chamäleon hat Füße, die anderen beiden reichen bis zum Rand oder hinter das Schild.
+        const fuss = y + feld - (hochkant ? schild * 0.85 : welt === 2 ? schild * 0.55 : -h * 0.03) - wild * h * 0.03;
+        g.drawImage(f, k * b + (b - fb) / 2, fuss - fh * atmet, fb, fh * atmet);
+      }
+      // Beim Drehen verwischt alles.
+      if (tempo > 0.05) {
+        g.fillStyle = `rgba(255,226,170,${tempo * 0.1})`;
+        for (let i = 0; i < 9; i++) g.fillRect(k * b + ((i * 37) % 100) / 100 * b, oben, b * 0.03, feld);
+      }
+      // Rundung der Walze
+      const rund = g.createLinearGradient(0, oben, 0, h);
+      for (const [p, a] of [[0, 0.85], [0.16, 0.1], [0.3, 0], [0.62, 0], [1, 0.8]]) rund.addColorStop(p, `rgba(14,4,4,${a})`);
+      g.fillStyle = rund;
+      g.fillRect(k * b, oben, b, feld);
+      if (jubel > 0) {
+        g.fillStyle = `rgba(255,214,90,${0.16 + 0.12 * sin(t * 16 + k * 2)})`;
+        g.fillRect(k * b, oben, b, feld);
+      }
+      g.restore();
+    });
+
+    // Messingleisten mit Nieten
+    const dick = max(8, w * 0.009);
+    for (let k = 0; k < 4; k++) {
+      const x = min(w - dick, max(0, k * b - dick / 2));
+      const m = g.createLinearGradient(x, 0, x + dick, 0);
+      for (const [p, f] of [[0, '#5a2a08'], [0.3, '#ffd873'], [0.55, '#e29a2c'], [1, '#4a1f06']] as const) m.addColorStop(p, f);
+      g.fillStyle = m;
+      g.fillRect(x, oben, dick, feld);
+      g.fillStyle = '#7a3c0c';
+      for (let y = oben + 26; y < h; y += 64) {
+        g.beginPath();
+        g.arc(x + dick / 2, y, dick * 0.24, 0, 7);
+        g.fill();
+      }
+    }
+
+    if (jubel > 0.6) regen.push({ x: random() * w, y: -40, vx: (random() - 0.5) * 60, vy: h * (0.2 + random() * 0.3), dreh: random() * 6, z: floor(random() * 7), welt: rest(walzen[0].ort) });
+    regen = regen.filter((q) => {
+      q.vy += h * 0.9 * dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.dreh += dt * 3;
+      const m = h * 0.09;
+      g.save();
+      g.translate(q.x, q.y);
+      g.rotate(q.dreh);
+      g.drawImage(zeichen, q.z * 160, q.welt * 160, 160, 160, -m / 2, -m / 2, m, m);
+      g.restore();
+      return q.y < h + m;
+    });
+  });
+  const alle = (JSON.parse(canvas.dataset.bilder!) as string[]).map((b) => lade(b, () => neu()));
+  const hinten = alle.slice(0, 3);
+  const figur = alle.slice(3, 6);
+  const zeichen = alle[6];
+  document.fonts.ready.then(neu);
+  abschnitt.addEventListener('pointerdown', (e) => {
+    if ((e.target as Element).closest('a, button')) return;
+    naechster = t + 9;
+    if (!steht()) return drehe();
+    // Ohne Bewegung steht gleich das nächste Bild da.
+    for (const q of walzen) q.ort = q.ziel = rest(q.ort + 1);
+    neu();
+  });
+</script>
+<style is:global>
+  [data-projekt='walzwerk'] {
+    --grund: #1c0606; --tinte: #ffe9c4; --leiste: #7c1210; --akzent: #ffcf5a; --auf-akzent: #3a0a05;
+    --schrift: 'Open Sans Variable', sans-serif; --titel: 'Alfa Slab One', serif;
+  }
+  #walzwerk { cursor: pointer; }
+  #walzwerk .leiste { border-bottom: 4px solid #e29a2c; cursor: auto; }
+  #walzwerk .leiste a { font: 0.9375rem var(--titel); letter-spacing: 0.02em; }
+  #walzwerk canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #walzwerk .erster { align-items: end; justify-items: center; padding-bottom: max(5.5vh, 2.5rem); }
+  /* Das Schild am Automaten */
+  #walzwerk .text { padding: 1rem clamp(1.25rem, 4vw, 3.5rem) 1.25rem; text-align: center; background: linear-gradient(#5d0d0b, #2c0505); border: 5px solid #e29a2c; border-radius: 1.25rem; outline: 3px solid #4a1f06; box-shadow: inset 0 0 0 3px #4a1f06, 0 1rem 2.5rem #000a; }
+  #walzwerk h2 { font-weight: 400; font-size: clamp(2.5rem, min(7.5vw, 11vh), 6.75rem); margin: 0.1rem 0 0.6rem; color: #ffd873; background: linear-gradient(#fff3bf 12%, #ffc53a 48%, #e07b18 86%); background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 0 #4a1206); }
+  #walzwerk .satz { margin-inline: auto; }
+  #walzwerk .bald { margin: 0; font-weight: 600; color: #ffcf5a; }
+  #walzwerk .bewegung { position: absolute; z-index: 2; right: max(2vw, 1rem); top: calc(var(--hoehe) + 1rem); min-height: 2.75rem; background: #3a0a05; border: 2px solid #e29a2c; border-radius: 0.75rem; }
+  @media screen {
+    html.morph:not(.ruhig) #walzwerk .text { transition: translate 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+    html.morph:not(.ruhig) #walzwerk:not(.da) .text { translate: 0 60%; transition: translate 0s 1s; }
+  }
+  @media (max-width: 900px) { #walzwerk .leiste a { font-size: 0.8125rem; } }
+</style>

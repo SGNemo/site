@@ -66,6 +66,14 @@ h1 { font-size: clamp(2.25rem, 5vw, 4.25rem); line-height: 1.05; letter-spacing:
 .tor[data-projekt='nichts-tun'] .schild { border: 3px solid #f6ebd2; border-radius: 14px; }
 .tor[data-projekt='nichts-tun'] .name { font-size: clamp(1.125rem, 1.5vw, 1.875rem); font-weight: 400; color: #ffc93a; }
 .tor[data-projekt='suffering'] .schild { border: 2px solid #4b4258; border-radius: 6px; }
+.tor[data-projekt='reaktor'] .schild { border: 3px solid #ffb255; }
+.tor[data-projekt='reaktor'] .name { font-size: clamp(1.375rem, 2.2vw, 2.625rem); font-weight: 400; line-height: 0.9; color: #ffb255; }
+.tor[data-projekt='kiosk'] .schild { border: 2px solid #ff9ccb; border-radius: 1.25rem; }
+.tor[data-projekt='kiosk'] .name { font-weight: 600; color: #ffd8ea; }
+.tor[data-projekt='walzwerk'] .schild { border: 3px solid #e29a2c; border-radius: 0.75rem; background: linear-gradient(#5d0d0b, #2c0505); }
+.tor[data-projekt='walzwerk'] .name { font-weight: 400; color: #ffcf5a; }
+.tor[data-projekt='geheim'] .schild { border: 3px solid #b3201b; border-radius: 4px; }
+.tor[data-projekt='geheim'] .name { text-transform: uppercase; color: #b3201b; }
 .kopf .bewegung { min-height: 2.75rem; border-radius: 2rem; }
 
 /* Verwandlung (src/morph.ts). Reihenfolge je Szene: aufgehen (--weg), kurz stehen, durchscrollen, unter der nächsten stehen bleiben. */
@@ -112,13 +120,15 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .tor:nth-of-type(even) { align-items: end; }
   .schild { margin: 0; padding: 0.125rem 0.625rem 0.25rem; }
 }
+/* Viele Projekte passen auf dem Handy nicht nebeneinander: Die Leiste lässt sich schieben, das Haus bleibt stehen. */
+@media (max-width: 1000px) {
+  .leiste { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; }
+  .leiste a { padding-inline: 0.75rem; }
+  .leiste .heim { position: sticky; left: 0; z-index: 1; padding: 0; background: var(--leiste, #fff); }
+}
 @media (max-width: 700px) {
   .kopf h1 { font-size: min(10.4vw, 9vh); }
   .kopf p { font-size: 1.0625rem; }
   .tor .art { font-size: 0.875rem; }
   .leiste a { font-size: 0.875rem; }
-}
-@media (max-width: 360px) {
-  .leiste { grid-template-columns: 2rem; }
-  .leiste a { font-size: 0.75rem !important; }
 }
