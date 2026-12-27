@@ -308,7 +308,7 @@ export function baue(): Record<string, Welt> {
       figur(g, i, x, y, m, t, links) {
         if (!da(diener)) return;
         const { zelle: [b, h], fuss, laufen, arten } = dienerBogen;
-        const s = (m / h) * 1.5;
+        const s = (m / fuss) * 1.4;
         spiegel(g, x, y, links, () => g.drawImage(diener, (Math.floor(t * 11 + i) % laufen) * b, ((i * 5 + 5) % arten) * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
       },
     },
@@ -343,7 +343,7 @@ export function baue(): Record<string, Welt> {
       figur(g, i, x, y, m, t, links) {
         if (!da(gestalten)) return;
         const { zelle: [b, h], fuss, bilder, arten } = figurenBogen;
-        const s = (m / h) * 1.35;
+        const s = (m / fuss) * 1.3;
         spiegel(g, x, y, !links, () => g.drawImage(gestalten, (Math.floor(t * 9 + i) % bilder) * b, (i % arten) * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
       },
     },

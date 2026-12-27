@@ -87,7 +87,7 @@ import vorn from '../assets/suffering/vorn.webp';
     if (!steht()) {
       naechster -= dt;
       if (naechster < 0) schlage(300 + random() * 1400, 330 + random() * 120);
-    }
+    } else blitz = undefined; // Sonst bliebe ein Blitz beim Anhalten stehen.
     if (blitz) {
       blitz.alt += dt;
       const l = blitz.alt / 0.75;

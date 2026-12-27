@@ -159,7 +159,7 @@ def nichts_tun(spiel):
     topf(blatt, teile, 2, 1).resize((200, 240), FEIN).save(ASSETS / 'home/nichts-tun.png')
 
     # Je Art eine Zeile: 7 laufen, 1 erschrocken
-    b, h, unten = 168, 150, 10
+    b, h, unten = 168, 166, 26
     o = Image.new('RGBA', (b * 8, h * len(DIENER)))
     for r, name in enumerate(DIENER):
         a = godot_bilder(stil / f'figuren/{name}')
@@ -209,7 +209,7 @@ def suffering(spiel):
     schreibe('suffering/szene.json', {'groesse': ganz.size, 'krone': [1139, 500], 'mitte': 1240, 'boden': 900, 'bosse': BOSSE})
 
     gegner = json.load(open(bilder / 'gegner.json'))
-    b, h, unten, zahl = 200, 262, 10, 8
+    b, h, unten, zahl = 200, 286, 34, 8
     o = Image.new('RGBA', (b * zahl, h * len(GESTALTEN)))
     for r, name in enumerate(GESTALTEN):
         blatt = Image.open(bilder / f'geg_{name}_c.webp').convert('RGBA')
