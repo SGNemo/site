@@ -13,6 +13,7 @@ import vorn from '../assets/suffering/vorn.webp';
     <canvas data-hinten={hinten.src} data-bosse={bosse.src} data-vorn={vorn.src} aria-hidden="true"></canvas>
     <Bewegung />
   </Fragment>
+  <p slot="zusatz" class="klein">Demo, rund 400 MB. Windows warnt beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.</p>
 </Abschnitt>
 <script>
   import { buehne, steht } from '../bewegung';
@@ -174,7 +175,9 @@ import vorn from '../assets/suffering/vorn.webp';
   #suffering .text { position: relative; isolation: isolate; }
   #suffering .text::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem -1.25rem; background: rgba(8, 11, 17, 0.62); filter: blur(1.5rem); }
   #suffering h2 { max-width: 5.4em; font-weight: 700; font-size: clamp(3.25rem, min(8vw, 14vh), 8rem); line-height: 0.88; color: #f4ecd8; }
-  #suffering .bald { color: #ffb45a; }
+  #suffering .knopf.haupt { pointer-events: auto; border-radius: 10px; font-size: 1.375rem; font-weight: 600; text-shadow: none; box-shadow: 0 0 1.75rem #ff7a1a66; }
+  #suffering .klein { margin-top: 0.875rem; line-height: 1.25; max-width: 24rem; font-size: 1.125rem; }
+  #suffering .knopf:focus-visible { outline-color: var(--tinte); }
   #suffering .satz { font-size: 1.5rem; }
   #suffering .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #0d0918; border-color: #4b4258; border-radius: 10px; }
 
