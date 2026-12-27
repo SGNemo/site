@@ -52,6 +52,13 @@ const bilder = [glut, juwelen, wildwuchs, glutFigur, juwelenFigur, wildwuchsFigu
   const neu = buehne(canvas, (g, w, h, dt) => {
     if (![...hinten, ...figur, zeichen].every(da)) return;
     t += dt;
+    if (steht()) {
+      // Mitten im Drehen angehalten: gleich ins fertige Bild.
+      for (const q of walzen) if (q.dreht) q.ort = q.ziel;
+      for (const q of walzen) q.dreht = false;
+      jubel = 0;
+      regen = [];
+    }
     jubel = max(0, jubel - dt);
     if (!steht() && t > naechster) {
       drehe();

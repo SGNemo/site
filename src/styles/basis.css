@@ -122,7 +122,7 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 }
 /* Viele Projekte passen auf dem Handy nicht nebeneinander: Die Leiste lässt sich schieben, das Haus bleibt stehen. */
 @media (max-width: 1000px) {
-  .leiste { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; }
+  .leiste { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scroll-padding-left: 2.75rem; scrollbar-width: none; }
   .leiste a { padding-inline: 0.75rem; }
   .leiste .heim { position: sticky; left: 0; z-index: 1; padding: 0; background: var(--leiste, #fff); }
 }

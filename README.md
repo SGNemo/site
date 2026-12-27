@@ -7,7 +7,7 @@ Eine Seite für alle Projekte. Jedes Projekt ist ein Abschnitt, der aussieht wie
 2. `src/projekte/<id>.astro` mit `<Abschnitt id="<id>" />` und den Farben und Schriften des Projekts. Am schnellsten eine vorhandene Datei kopieren; welche Werte es gibt, steht oben in `src/styles/basis.css`.
 3. `src/assets/home/<id>.svg` oder `.png`: das Bild auf seiner Tafel im Einstieg, solange es dort keine eigene Welt hat.
 
-Leiste und Einstieg entstehen daraus von selbst. Fehlt etwas davon, schlägt `npm run check` fehl. Die Leiste ist für etwa sechs Projekte gedacht, danach wird es auf dem Handy eng.
+Leiste und Einstieg entstehen daraus von selbst. Fehlt etwas davon, schlägt `npm run check` fehl. Auf schmalen Fenstern lässt sich die Leiste schieben.
 
 Bewegt sich etwas von selbst, läuft es über `src/bewegung.ts`, und der Abschnitt bekommt den Schalter `<Bewegung />`.
 

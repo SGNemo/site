@@ -125,6 +125,7 @@ const bilder = [baeume, haus, laterne, typ, zombies].map((b) => b.src);
     g.globalCompositeOperation = 'source-over';
 
     // Horde
+    if (steht()) stoss = undefined;
     if (stoss && (stoss.alter += dt * 2.4) > 1) stoss = undefined;
     const z = bogen.zelle;
     const gemalt: [number, () => void][] = [];
