@@ -7,6 +7,10 @@
 import '@fontsource/lobster/latin-400.css';
 import '@fontsource/grenze-gotisch/latin-700.css';
 import '@fontsource/silkscreen/latin-400.css';
+import '@fontsource/jersey-15/latin-400.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/alfa-slab-one/latin-400.css';
+import '@fontsource/courier-prime/latin-700.css';
 import '@fontsource/spectral/latin-500-italic.css';
 import '@fontsource-variable/atkinson-hyperlegible-next';
 import { projekte } from '../projekte';
@@ -44,7 +48,7 @@ const bild = (id: string) => {
 </header>
 <script>
   import { buehne, steht } from '../bewegung';
-  import { ecken, gewichte, quer, stelleAuf } from '../tafeln';
+  import { ecken, gewichte, quer, reihen, stelleAuf } from '../tafeln';
   import { baue, laedt, stand } from '../welten';
 
   const einstieg = document.querySelector<HTMLElement>('.einstieg')!;
@@ -60,7 +64,8 @@ const bild = (id: string) => {
   const farben = tore.map((el) => getComputedStyle(el).getPropertyValue('--grund'));
 
   // `ort` läuft von 0 bis zur Zahl der Tafeln, die Nachkommastelle ist der Platz in der Tafel.
-  const laeufer = Array.from({ length: 9 }, (_, i) => ({ ort: (((i % 3 === 2 ? i / 3 : i / 1.5 + 0.2) * ids.length) / (i % 3 === 2 ? 3 : 6)) % ids.length, tempo: i % 3 === 2 ? -0.05 : 0.065, hopp: 0, nah: false }));
+  const viele = Math.max(9, ids.length + 3);
+  const laeufer = Array.from({ length: viele }, (_, i) => ({ ort: ((i + 0.45) * ids.length) / viele, tempo: i % 3 === 2 ? -0.05 : 0.065, hopp: 0, nah: false }));
   const gruende: { c: HTMLCanvasElement; plan: string }[] = ids.map(() => ({ c: document.createElement('canvas'), plan: '' }));
   let zeiger: [number, number] | undefined;
   let offen = -1; // Tafel unter dem Zeiger oder mit Fokus
@@ -77,8 +82,10 @@ const bild = (id: string) => {
       const ys = e.map((q) => q[1]);
       return { x: Math.min(...xs), y: Math.min(...ys), b: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     });
-    const lauf = band ? 0.78 : 0.72; // Höhe des Weges in der Tafel
-    const m = band ? Math.min(100, (h / ids.length) * 0.5) : Math.min(h * 0.24, (w / ids.length) * 0.5);
+    const zeilen = reihen();
+    const spalten = Math.max(...zeilen.map((q) => q.bis - q.von));
+    const lauf = band ? 0.78 : zeilen.length > 1 ? 0.66 : 0.72; // Höhe des Weges in der Tafel
+    const m = band ? Math.min(100, (h / ids.length) * 0.5) : Math.min((h / zeilen.length) * (zeilen.length > 1 ? 0.3 : 0.24), (w / spalten) * 0.5);
 
     for (const q of laeufer) {
       q.ort = (q.ort + q.tempo * dt * (band ? 1.6 : 1) + ids.length) % ids.length;
@@ -87,6 +94,7 @@ const bild = (id: string) => {
     ids.forEach((id, k) => {
       const e = lage[k];
       const r = kasten[k];
+      const zeile = zeilen.find((q) => k < q.bis)!;
       const boden = r.h * lauf;
       g.save();
       g.beginPath();
@@ -96,7 +104,7 @@ const bild = (id: string) => {
       g.fillRect(r.x, r.y, r.b, r.h);
       const welt = welten[id] ?? { grund() {}, figur() {} };
       // Der Hintergrund ist so breit, dass er auch die aufgezogene Tafel füllt, und wird nur bei neuer Größe gemalt.
-      const breit = band ? Math.ceil(r.b) : Math.ceil((w / ids.length) * 1.5 + h * 0.14 + 30);
+      const breit = band ? Math.ceil(r.b) : Math.ceil((w / (zeile.bis - zeile.von)) * 1.5 + r.h * 0.14 + 30);
       const hoch = band ? Math.ceil((h / ids.length) * 1.5 + 30) : Math.ceil(r.h);
       const d = canvas.width / w;
       const plan = `${breit} ${hoch} ${d} ${stand()}`;
@@ -120,7 +128,9 @@ const bild = (id: string) => {
       laeufer.forEach((q, i) => {
         const l = q.ort - k;
         // An der Kante ist jeder zugleich in beiden Welten, darum reicht jede Tafel ein Stück weiter.
-        const nah = band ? (l >= 0 && l < 1 ? l : NaN) : [l, l - ids.length, l + ids.length].find((v) => v > -0.5 && v < 1.5) ?? NaN;
+        // Wer rechts aus einer Reihe läuft, kommt in der nächsten links wieder herein.
+        const allein = band || Math.floor(q.ort) < zeile.von || Math.floor(q.ort) >= zeile.bis;
+        const nah = allein ? (l >= 0 && l < 1 ? l : NaN) : [l, l - ids.length, l + ids.length].find((v) => v > -0.5 && v < 1.5) ?? NaN;
         if (Number.isNaN(nah)) return;
         const links = q.tempo < 0;
         const v = Math.floor(q.ort);

@@ -1,6 +1,6 @@
 """Holt die Bilder der Spiele neu, wenn sich dort etwas geändert hat:
 
-    python3 werkzeug/bilder.py <kruemelbruch|ameisen|nichts-tun|suffering> <Ordner des Spiels>
+    python3 werkzeug/bilder.py <kruemelbruch|ameisen|nichts-tun|suffering|kiosk|walzwerk> <Ordner des Spiels>
 
 Alles landet unter src/assets/<id>/. Maße und Reihenfolgen stehen in der .json daneben, die Seite liest sie von dort.
 Braucht Pillow und numpy. nichts-tun (Brew Another Day) startet dazu Godot unter xvfb-run, das Spiel muss einmal importiert sein.
@@ -229,8 +229,85 @@ def suffering(spiel):
     held.save(ASSETS / 'home/suffering.png')
 
 
+# --- Nur kurz zum Kiosk ------------------------------------------------------------------------------------------------
+def kiosk(spiel):
+    bilder, ziel = spiel / 'bild', ASSETS / 'kiosk'
+
+    def lies(name):
+        return Image.open(bilder / f'{name}.png').convert('RGBA')
+
+    typ = lies('typ')
+    typ.crop((0, 0, typ.width, typ.height // 2)).resize((typ.width * 3 // 4, typ.height * 3 // 8), FEIN).save(ziel / 'typ.webp', quality=88)
+    lies('kiosk').save(ziel / 'kiosk.webp', quality=88)
+    lies('laterne').save(ziel / 'laterne.webp', quality=88)
+
+    # Zombies und Bäume sind im Spiel Lichtkarten: Rot und Grün sagen, wohin die Fläche schaut, Blau ist das Auge. Hier werden daraus
+    # fertige Farben, einmal im Mondlicht und einmal angestrahlt (Formel aus shader/zombie.gdshader).
+    def licht(im, grund, schein, staerke):
+        a = np.asarray(im).astype('float32') / 255
+        n = (a[..., :2] - 0.5) * 2
+        r = np.clip((n ** 2).sum(-1), 0, 1)
+        seite = np.clip(-n[..., 1] * 0.9 - n[..., 0] * 0.45, 0, 1)
+        f = np.array(grund) + (r * (seite * 0.85 + 0.15))[..., None] * np.array(schein) * staerke
+        return a, np.clip(f, 0, 1)
+
+    def fertig(a, f):
+        return Image.fromarray((np.dstack([f, a[..., 3]]) * 255).astype('uint8'))
+
+    blatt = lies('zombies')
+    z = blatt.width // 8
+    arten = [0, 1, 2, 3, 4]  # Zeile 4 ist der Riese mit roten Augen
+    o = Image.new('RGBA', (blatt.width, z * len(arten) * 2))
+    for r, art in enumerate(arten):
+        reihe = blatt.crop((0, art * z, blatt.width, art * z + z))
+        for k, (grund, schein, staerke) in enumerate([((0.034, 0.042, 0.105), (0.18, 0.25, 0.48), 1), ((0.13, 0.10, 0.22), (0.95, 0.72, 1), 1)]):
+            a, f = licht(reihe, grund, schein, staerke)
+            auge = np.array((1.0, 0.25, 0.15) if art == 4 else (1.0, 0.86, 0.35))
+            f = f * (1 - a[..., 2:3]) + auge * a[..., 2:3]
+            o.paste(fertig(a, f), (0, (k * len(arten) + r) * z))
+    o.save(ziel / 'zombies.webp', quality=86)
+    schreibe('kiosk/zombies.json', {'zelle': z, 'bilder': 8, 'arten': len(arten)})
+    fertig(*licht(lies('baeume'), (0.03, 0.09, 0.13), (0.10, 0.36, 0.34), 1)).save(ziel / 'baeume.webp', quality=86)
+    typ.crop((0, 0, 256, 256)).save(ASSETS / 'home/kiosk.png')
+
+
+# --- Walzwerk ----------------------------------------------------------------------------------------------------------
+WALZEN = [('glut', 'hintergrund-frei'), ('juwelen', 'hintergrund'), ('wildwuchs', 'hintergrund')]
+
+
+def walzwerk(spiel):
+    """Drei Welten, je eine Walze: Hintergrund, Figur und die acht Zeichen."""
+    ziel = ASSETS / 'walzwerk'
+    zeichen = Image.new('RGBA', (8 * 160, 3 * 160))
+    for r, (welt, hinten) in enumerate(WALZEN):
+        bilder = spiel / 'src/skins' / welt / 'img'
+        Image.open(bilder / f'{hinten}.webp').convert('RGB').resize((1100, 1100), FEIN).save(ziel / f'{welt}.webp', quality=76)
+        blatt = Image.open(bilder / 'symbols.webp').convert('RGBA')
+        z = blatt.width // 8
+        zeichen.paste(blatt.crop((0, 0, 8 * z, z)).resize((8 * 160, 160), FEIN), (0, r * 160))
+        figur = Image.open(bilder / 'figur.webp').convert('RGBA')
+        if welt == 'wildwuchs':  # in Teilen gemalt, die Lage steht daneben
+            lage = json.load(open(bilder / 'figur.json'))
+            figur = Image.new('RGBA', (1000, 1440))
+            for teil in ('arm-l', 'figur', 'arm-r', 'mund-auf'):
+                l, u, re_, un = lage[teil]
+                figur.alpha_composite(Image.open(bilder / f'{teil}.webp').convert('RGBA').resize((re_ - l, un - u), FEIN), (l, u))
+            d = ImageDraw.Draw(figur)
+            for x, y in AUGEN:
+                d.ellipse((x - 26, y - 30, x + 26, y + 30), fill='#17101f')
+                d.ellipse((x + 2, y - 20, x + 16, y - 6), fill='white')
+            figur = figur.crop(figur.getbbox())
+        figur.resize((int(figur.width * 900 / figur.height), 900), FEIN).save(ziel / f'{welt}-figur.webp', quality=82)
+    zeichen.save(ziel / 'zeichen.webp', quality=84)
+    Image.open(spiel / 'src/skins/glut/img/button.webp').convert('RGBA').save(ASSETS / 'home/walzwerk.png')
+
+
+# Mitte der Pupillen im Bild des Chamäleons
+AUGEN = [(330, 480), (560, 480)]
+
+
 if __name__ == '__main__':
-    spiele = {'kruemelbruch': kruemelbruch, 'ameisen': ameisen, 'nichts-tun': nichts_tun, 'suffering': suffering}
+    spiele = {'kruemelbruch': kruemelbruch, 'ameisen': ameisen, 'nichts-tun': nichts_tun, 'suffering': suffering, 'kiosk': kiosk, 'walzwerk': walzwerk}
     if len(sys.argv) != 3 or sys.argv[1] not in spiele:
         sys.exit(__doc__)
     spiele[sys.argv[1]](Path(sys.argv[2]).resolve())

@@ -1,0 +1,176 @@
+---
+// Stadt und Teilchen: Reaktor, geholt mit werkzeug/stadt.mjs. Eine Kettenreaktion bringt der dunklen Stadt das Licht zurück, wie dort.
+import '@fontsource/jersey-15/latin-400.css';
+import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
+import dunkel from '../assets/reaktor/dunkel.png';
+import hell from '../assets/reaktor/hell.png';
+import teilchen from '../assets/reaktor/teilchen.png';
+---
+<Abschnitt id="reaktor">
+  <Fragment slot="bild">
+    <canvas data-dunkel={dunkel.src} data-hell={hell.src} data-teilchen={teilchen.src} aria-hidden="true"></canvas>
+    <Bewegung />
+  </Fragment>
+</Abschnitt>
+<script>
+  import { buehne, steht } from '../bewegung';
+  import { da, lade } from '../teile/bilder';
+  import { ausschnitt, STADT, type Ausschnitt } from '../teile/stadt';
+
+  const { random, PI, max, min, ceil, floor, hypot, sin, cos, round } = Math;
+  const abschnitt = document.querySelector<HTMLElement>('#reaktor')!;
+  const canvas = abschnitt.querySelector('canvas')!;
+  const text = abschnitt.querySelector<HTMLElement>('.text')!;
+
+  // Alles in Stadtpixeln, einer ist `px` Bildschirmpixel groß.
+  let px = 2;
+  let stadt: Ausschnitt | undefined;
+  let mass = '';
+  interface Lampe { x: number; y: number; vx: number; vy: number; art: number; da: number }
+  interface Funke { x: number; y: number; vx: number; vy: number; rest: number; art: number }
+  let lampen: Lampe[] = [];
+  let funken: Funke[] = [];
+  let ringe: { x: number; y: number; alter: number }[] = [];
+  let zeiger: [number, number] | undefined;
+  let ruhe = 0; // Sekunden, seit zuletzt etwas gezündet hat
+  let t = 0;
+  const FARBE = ['#5fe3ff', '#ff8a3c', '#ff6ac8', '#ff4f5e'];
+
+  const zuende = (x: number, y: number, art: number, zahl: number) => {
+    ruhe = 0;
+    stadt?.leuchte(x, y, art === 1 ? 95 : 66, 1);
+    ringe.push({ x, y, alter: 0 });
+    const dreh = random() * PI;
+    for (let i = 0; i < zahl && funken.length < 160; i++) {
+      const a = dreh + (i / zahl) * 2 * PI;
+      funken.push({ x, y, vx: cos(a) * 105, vy: sin(a) * 105, rest: 0.75, art });
+    }
+  };
+  /** Steht die Bewegung, springt das Licht sofort von Lampe zu Lampe. */
+  const sofort = (x: number, y: number) => {
+    let neue = [{ x, y }];
+    stadt?.leuchte(x, y, 66);
+    let offen = [...lampen];
+    for (let i = 0; i < 4; i++) {
+      const naechste = offen.filter((q) => neue.some((v) => hypot(q.x - v.x, q.y - v.y) < 75));
+      offen = offen.filter((q) => !naechste.includes(q));
+      for (const q of naechste) stadt?.leuchte(q.x, q.y, q.art === 1 ? 95 : 66);
+      neue = naechste;
+    }
+  };
+
+  const neu = buehne(canvas, (g, w, h, dt) => {
+    if (![dunkel, hell, teilchen].every(da)) return;
+    t += dt;
+    ruhe += dt;
+    if (mass !== `${w} ${h} ${text.offsetWidth} ${text.offsetHeight}`) {
+      mass = `${w} ${h} ${text.offsetWidth} ${text.offsetHeight}`;
+      px = max(2, ceil(max(w / STADT[0], h / STADT[1])));
+      const [b, hh] = [ceil(w / px), ceil(h / px)];
+      stadt = ausschnitt(dunkel, hell, b, hh, floor((STADT[0] - b) * 0.7), floor((STADT[1] - hh) / 2));
+      // Unter der Schrift bleibt es dunkel, damit man sie lesen kann.
+      const [cx, cy, rx, ry] = [text.parentElement!.offsetLeft + text.offsetLeft + text.offsetWidth / 2, text.offsetTop + text.offsetHeight / 2, text.offsetWidth / 2 + 40, text.offsetHeight / 2 + 30].map((v) => v / px);
+      for (let y = 0; y < hh; y++) for (let x = 0; x < b; x++) stadt.schwelle[y * b + x] = max(0, min(3, 4 - 3 * hypot(max(0, Math.abs(x - cx) - rx * 0.6) / (rx * 0.4), max(0, Math.abs(y - cy) - ry * 0.6) / (ry * 0.4))));
+      lampen = Array.from({ length: round((b * hh) / 5200) }, () => ({ x: random() * b, y: 30 + random() * (hh - 30), vx: (random() - 0.5) * 9, vy: (random() - 0.5) * 9, art: random() < 0.72 ? 0 : 1 + floor(random() * 3), da: 1 }));
+      funken = [];
+      ringe = [];
+      // Ein paar Viertel haben schon Strom.
+      for (const [x, y] of [[0.8, 0.3], [0.88, 0.72], [0.62, 0.86], [0.12, 0.9]]) sofort(x * b, y * hh);
+    }
+    const s = stadt!;
+    const [b, hh] = [s.c.width, s.c.height];
+    for (let i = 0; i < s.licht.length; i++) s.licht[i] -= s.licht[i] * dt * 0.16;
+    for (const q of lampen) {
+      q.da = min(1, q.da + dt * 0.5);
+      q.x = (q.x + q.vx * dt + b) % b;
+      q.y = (q.y + q.vy * dt + hh) % hh;
+      if (q.da > 0.95) s.leuchte(q.x, q.y, 13, 0.55);
+    }
+    if (ruhe > 2.5 && !steht()) {
+      const q = lampen[floor(random() * lampen.length)];
+      zuende(q.x, q.y, q.art, 7);
+    }
+    funken = funken.filter((f) => {
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.rest -= dt;
+      const trifft = lampen.find((q) => q.da >= 1 && hypot(q.x - f.x, q.y - f.y) < 7);
+      if (trifft) {
+        trifft.da = -1.5;
+        zuende(trifft.x, trifft.y, trifft.art, trifft.art === 2 ? 9 : 5);
+        trifft.x = random() * b;
+        trifft.y = random() * hh;
+        return false;
+      }
+      return f.rest > 0;
+    });
+    if (zeiger) s.leuchte(zeiger[0] / px, zeiger[1] / px, 30, 0.9);
+    s.male();
+
+    g.imageSmoothingEnabled = false;
+    g.drawImage(s.c, 0, 0, b * px, hh * px);
+    for (const q of lampen) {
+      const [lx, ly] = [floor(q.x), floor(q.y)];
+      if (q.da <= 0 || s.schwelle[ly * b + lx] > 0.6) continue;
+      g.globalAlpha = q.da;
+      g.drawImage(teilchen, q.art * 16, 0, 16, 16, round(q.x - 8) * px, round(q.y - 8 + sin(t * 3 + q.vx) * 1.2) * px, 16 * px, 16 * px);
+    }
+    g.globalAlpha = 1;
+    for (const f of funken) {
+      for (let k = 0; k < 5; k++) {
+        g.globalAlpha = (1 - k / 5) * min(1, f.rest * 4);
+        g.fillStyle = k ? FARBE[f.art] : '#fff1d6';
+        g.fillRect(round(f.x - f.vx * k * 0.018) * px, round(f.y - f.vy * k * 0.018) * px, 2 * px, 2 * px);
+      }
+    }
+    ringe = ringe.filter((r) => {
+      r.alter += dt * 2.6;
+      g.globalAlpha = max(0, 1 - r.alter);
+      g.fillStyle = '#ffb255';
+      for (let i = 0; i < 32; i++) g.fillRect(round(r.x + cos((i / 32) * 2 * PI) * r.alter * 44) * px, round(r.y + sin((i / 32) * 2 * PI) * r.alter * 44) * px, 2 * px, 2 * px);
+      return r.alter < 1;
+    });
+    g.globalAlpha = 1;
+  });
+  const [dunkel, hell, teilchen] = [canvas.dataset.dunkel!, canvas.dataset.hell!, canvas.dataset.teilchen!].map((b) => lade(b, () => neu()));
+  document.fonts.ready.then(neu);
+  const ort = (e: PointerEvent): [number, number] => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  abschnitt.addEventListener('pointermove', (e) => (zeiger = ort(e)), { passive: true });
+  abschnitt.addEventListener('pointerleave', () => (zeiger = undefined));
+  abschnitt.addEventListener('pointerdown', (e) => {
+    if ((e.target as Element).closest('a, button')) return;
+    const [x, y] = ort(e);
+    if (!steht()) return zuende(x / px, y / px, 0, 12);
+    sofort(x / px, y / px);
+    neu();
+  });
+</script>
+<style is:global>
+  [data-projekt='reaktor'] {
+    --grund: #0b0818; --tinte: #fff1d6; --leiste: #080512; --akzent: #ffb255; --auf-akzent: #080512;
+    --schrift: 'Jersey 15', sans-serif; --titel: 'Jersey 15', sans-serif;
+  }
+  #reaktor { cursor: crosshair; }
+  #reaktor .leiste { border-bottom: 4px solid #ffb255; cursor: auto; }
+  #reaktor .leiste a { font-size: 1.375rem; }
+  #reaktor canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #reaktor .text { width: fit-content; }
+  #reaktor h2 { font-weight: 400; font-size: clamp(5rem, 15vw, 14rem); line-height: 0.8; color: #ffb255; text-shadow: 0 0 1.2rem #f08a3e88, 0.04em 0.04em 0 #7a2f0c; }
+  #reaktor .satz { font-size: clamp(1.5rem, 2.2vw, 2.25rem); line-height: 1.15; }
+  #reaktor .bald { font-size: 1.5rem; color: #5fe3ff; }
+  #reaktor .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; font-size: 1.375rem; background: #080512; border: 2px solid #ffb255; }
+  @media screen {
+    html.morph:not(.ruhig) #reaktor:not(.da) h2 { color: #2c2348; text-shadow: none; }
+    html.morph:not(.ruhig) #reaktor.da h2 { animation: strom 0.7s steps(1) 0.1s backwards; }
+  }
+  /* Der Name geht an wie eine Leuchtröhre. */
+  @keyframes strom { 0%, 24%, 52% { color: #2c2348; text-shadow: none; } 12%, 40%, 70% { color: #ffb255; } }
+  @media (max-width: 700px) {
+    #reaktor .leiste a { font-size: 1.125rem; }
+    #reaktor .erster { align-items: start; }
+  }
+</style>

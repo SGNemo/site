@@ -278,6 +278,143 @@ const glut: Form = {
   },
 };
 
+/** Reaktor: Ein Schlag zündet den nächsten, die Kreise sind aus Pixeln. */
+const schlaege = [[0.5, 0.5, 0], [0.2, 0.3, 0.12], [0.8, 0.24, 0.18], [0.74, 0.8, 0.24], [0.14, 0.84, 0.3], [0.5, 0.05, 0.36], [0.98, 0.52, 0.4], [0.42, 0.98, 0.42]];
+const schlag = (k: number, p: number, w: number, h: number) => klemm((p - schlaege[k][2]) / 0.55) ** 1.3 * hypot(w, h) * 0.42;
+const reaktor: Form = {
+  pfad(p, w, h) {
+    const c = w < 700 ? 12 : 20;
+    let d = '';
+    for (let y = 0; y < h; y += c) {
+      const stuecke = schlaege.flatMap(([sx, sy], k) => {
+        const r = p > 0.98 ? hypot(w, h) : schlag(k, p, w, h);
+        const dy = y + c / 2 - sy * h;
+        if (r * r <= dy * dy) return [];
+        const b = round(Math.sqrt(r * r - dy * dy) / c) * c;
+        const x = round((sx * w) / c) * c;
+        return b ? [[max(0, x - b), min(w, x + b)]] : [];
+      }).sort((a, b) => a[0] - b[0]);
+      // Überlappende Stücke einer Zeile zusammenlegen, sonst hebt sich der Pfad auf.
+      let [a, b] = [-1, -1];
+      for (const [von, bis] of [...stuecke, [Infinity, Infinity]]) {
+        if (von <= b) b = max(b, bis);
+        else {
+          if (b > a) d += `M${a} ${y}h${b - a}v${c}h${a - b}Z`;
+          [a, b] = [von, bis];
+        }
+      }
+    }
+    return d;
+  },
+  rand(g, p, w, h) {
+    schlaege.forEach(([x, y, ab], k) => {
+      const l = klemm((p - ab) / 0.55);
+      if (l <= 0 || l >= 1) return;
+      const r = schlag(k, p, w, h);
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * 2 * PI + k;
+        for (let j = 0; j < 4; j++) {
+          g.globalAlpha = (1 - j / 4) * (1 - l);
+          g.fillStyle = j ? ['#5fe3ff', '#ff8a3c', '#ff6ac8', '#ffd23c'][k % 4] : '#fff1d6';
+          const q = r + 30 + (i % 5) * 14 - j * 14;
+          g.fillRect(round((x * w + cos(a) * q) / 6) * 6, round((y * h + sin(a) * q) / 6) * 6, 12, 12);
+        }
+      }
+    });
+  },
+};
+
+/** Nur kurz zum Kiosk: Ein Lichtkegel geht auf. */
+const kegel = (p: number, w: number, h: number) => {
+  const halb = klemm(p / 0.94) ** 1.5 * PI;
+  const weit = hypot(w, h) * 1.2;
+  const [x, y] = [w / 2, h * 0.96];
+  return { x, y, weit, ecken: Array.from({ length: 41 }, (_, i) => -PI / 2 - halb + (i / 40) * 2 * halb).map((a) => [x + cos(a) * weit, y + sin(a) * weit]) };
+};
+const kiosk: Form = {
+  pfad(p, w, h) {
+    const { x, y, ecken } = kegel(p, w, h);
+    return p > 0.94 ? `M0 0H${w}V${h}H0Z` : `M${f(x)} ${f(y)}${ecken.map(([a, b]) => `L${f(a)} ${f(b)}`).join('')}Z`;
+  },
+  rand(g, p, w, h) {
+    if (p > 0.94) return;
+    const { x, y, ecken } = kegel(p, w, h);
+    for (const [a, b] of [ecken[0], ecken[40]]) {
+      for (const [breit, farbe] of [[70, 'rgba(255,95,168,.18)'], [26, 'rgba(255,150,200,.45)'], [8, '#ffe6f2']] as const) {
+        g.strokeStyle = farbe;
+        g.lineWidth = breit;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(a, b);
+        g.stroke();
+      }
+    }
+    g.strokeStyle = 'rgba(190,205,255,.5)';
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const l = (p * 4 + zufall(i)) % 1;
+      const rx = zufall(i + 90) * (w + 100);
+      g.moveTo(rx - l * 60, l * (h + 60) - 50);
+      g.lineTo(rx - l * 60 - 7, l * (h + 60));
+    }
+    g.stroke();
+  },
+};
+
+/** Walzwerk: Drei Walzen fallen nacheinander herunter und federn. */
+const fall = (k: number, p: number, h: number) => {
+  const l = klemm((p - k * 0.16) / 0.62);
+  const e = l < 0.72 ? (l / 0.72) ** 2 : 1 - 0.09 * sin(((l - 0.72) / 0.28) * PI);
+  return e * h;
+};
+const walzwerk: Form = {
+  pfad: (p, w, h) => [0, 1, 2].map((k) => (fall(k, p, h) < 1 ? '' : `M${f((k * w) / 3)} 0h${f(w / 3 + 1)}v${f(fall(k, p, h))}h${f(-w / 3 - 1)}Z`)).join(''),
+  rand(g, p, w, h) {
+    for (let k = 0; k < 3; k++) {
+      const y = fall(k, p, h);
+      if (y < 1 || p > 0.97) continue;
+      const v = g.createLinearGradient(0, y - 22, 0, y + 10);
+      for (const [a, farbe] of [[0, '#4a1f06'], [0.35, '#ffd873'], [0.6, '#e29a2c'], [1, '#4a1206']] as const) v.addColorStop(a, farbe);
+      g.fillStyle = v;
+      g.fillRect((k * w) / 3, y - 22, w / 3, 32);
+      g.fillStyle = '#7a3c0c';
+      for (let x = 20; x < w / 3; x += 44) {
+        g.beginPath();
+        g.arc((k * w) / 3 + x, y - 6, 5, 0, 7);
+        g.fill();
+      }
+    }
+  },
+};
+
+/** Geheim: Schwarze Balken streichen die alte Seite durch, dahinter kommt die neue. */
+const balken = (w: number, h: number) => {
+  const zahl = ceil(h / (w < 700 ? 64 : 84));
+  return { zahl, c: h / zahl };
+};
+const strich = (i: number, p: number) => weich(klemm((p - 0.38 * zufall(i * 3 + 1)) / 0.6));
+const geheim: Form = {
+  pfad(p, w, h) {
+    const { zahl, c } = balken(w, h);
+    let d = '';
+    for (let i = 0; i < zahl; i++) {
+      const b = w * klemm(strich(i, p) * 2 - 1);
+      if (b >= 1) d += `M0 ${f(i * c)}h${f(b)}v${f(c + 0.5)}h${f(-b)}Z`;
+    }
+    return d;
+  },
+  rand(g, p, w, h) {
+    const { zahl, c } = balken(w, h);
+    g.fillStyle = '#17171a';
+    for (let i = 0; i < zahl; i++) {
+      const l = strich(i, p) * 2;
+      const von = w * klemm(l - 1);
+      g.fillRect(von, i * c - 0.5, w * klemm(l) - von, c + 1);
+    }
+  },
+};
+
 /** Vom Einstieg aus: Die Tafel des Projekts wächst zur ganzen Seite. Zurück schrumpft die Seite auf ihre Tafel.
  * `oben` legt fest, wo die Tafeln anfangen. Ohne Angabe gilt, wo sie gerade stehen. */
 export function ausTafel(id: string, zurueck: boolean, oben?: number): Form {
@@ -297,5 +434,5 @@ export function ausTafel(id: string, zurueck: boolean, oben?: number): Form {
   };
 }
 
-const formen: Record<string, Form> = { nemo, kruemelbruch: bloecke, ameisen: gaenge, 'nichts-tun': schleim, suffering: glut };
+const formen: Record<string, Form> = { nemo, kruemelbruch: bloecke, ameisen: gaenge, 'nichts-tun': schleim, suffering: glut, reaktor, kiosk, walzwerk, geheim };
 export const form = (id: string): Form => formen[id] ?? welle;

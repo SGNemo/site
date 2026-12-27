@@ -1,0 +1,58 @@
+---
+// Platzhalter für ein Projekt, über das hier nichts verraten wird, auch nicht in Code, Namen oder Bildern. Bitte so lassen.
+import '@fontsource/courier-prime/latin-400.css';
+import '@fontsource/courier-prime/latin-700.css';
+import Abschnitt from '../components/Abschnitt.astro';
+import Bewegung from '../components/Bewegung.astro';
+const drunter = ['Nö.', 'Hier auch nicht.', 'Netter Versuch.', 'Psst!', 'Kalt.', 'Ganz kalt.', 'Weiter unten?', 'Doch nicht.', 'Kein Kommentar.', 'Fast! Nein.', 'Schwarz auf Schwarz.', 'Du gibst nicht auf, oder?', 'Frag nicht.', 'Hallo.', 'Leer.', 'Alles geheim.'];
+const zufall = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// Balken in fünf Längen. Unter den langen steht etwas, das nichts verrät.
+let k = 0;
+const zeilen = Array.from({ length: 22 }, (_, z) => Array.from({ length: 13 }, (_, i) => {
+  const lang = 1 + Math.floor(zufall(z * 17 + i) * 5);
+  return { lang, satz: lang > 3 ? drunter[k++ % drunter.length] : '', augen: lang > 2 && zufall(z * 5 + i * 3) > 0.86 };
+}));
+---
+<Abschnitt id="geheim">
+  <Fragment slot="bild">
+    <div class="akte" aria-hidden="true">
+      {zeilen.map((z) => <p>{z.map((b) => <span class={`l${b.lang}`}><span>{b.satz}</span><i class:list={{ augen: b.augen }}></i></span>)}</p>)}
+    </div>
+    <Bewegung />
+  </Fragment>
+</Abschnitt>
+<style is:global>
+  [data-projekt='geheim'] {
+    --grund: #eceae3; --tinte: #17171a; --leiste: #17171a; --akzent: #eceae3; --auf-akzent: #17171a;
+    --schrift: 'Courier Prime', monospace; --titel: 'Courier Prime', monospace;
+  }
+  #geheim .leiste { color: #eceae3; }
+  #geheim .akte { position: absolute; inset: var(--hoehe) 0 0; padding: 1.5rem 0 0 1.5rem; overflow: hidden; user-select: none; }
+  #geheim .akte p { display: flex; gap: 0.75rem; margin-bottom: 0.875rem; white-space: nowrap; }
+  #geheim .akte p > span { position: relative; flex: none; display: flex; align-items: center; justify-content: center; height: 2.25rem; font-size: 1rem; }
+  #geheim .l1 { width: 3rem; } #geheim .l2 { width: 5.5rem; } #geheim .l3 { width: 8.5rem; } #geheim .l4 { width: 17.5rem; } #geheim .l5 { width: 19rem; }
+  #geheim .akte i { position: absolute; inset: 0; background: #17171a; transform-origin: 0 50%; }
+  /* Unter dem Zeiger rutscht der Balken weg. */
+  #geheim .akte p > span:hover i { transform: scaleX(0.04); }
+  #geheim .akte p > span:is(.l1, .l2, .l3):hover i { transform: translateY(-0.5rem) rotate(-3deg); }
+  html:not(.ruhig) #geheim .akte i { transition: transform 0.5s 0.6s cubic-bezier(0.5, 0, 0.2, 1); }
+  html:not(.ruhig) #geheim .akte p > span:hover i { transition: transform 0.22s; }
+  #geheim .augen::before { content: ''; position: absolute; left: calc(50% - 1.1rem); top: 0.75rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #eceae3; box-shadow: 1.45rem 0 0 #eceae3; }
+  html:not(.ruhig) #geheim .augen::before { animation: blinzeln 5.3s infinite; }
+  html:not(.ruhig) #geheim p:nth-child(3n) .augen::before { animation-duration: 7.1s; animation-delay: -2s; }
+  html:not(.ruhig) #geheim p:nth-child(3n + 1) .augen::before { animation-duration: 4.3s; animation-delay: -1s; }
+  #geheim.verdeckt .augen::before { animation-play-state: paused; }
+  @keyframes blinzeln { 0%, 92%, 100% { transform: none; } 95% { transform: scaleY(0.08); } 40% { transform: translateX(-0.35rem); } 60% { transform: translateX(0.4rem); } }
+
+  #geheim .erster { max-width: none; overflow: clip; justify-items: center; pointer-events: none; }
+  #geheim .text { width: fit-content; padding: 2rem clamp(1.25rem, 5vw, 4rem); text-align: center; background: #eceae3; box-shadow: 0 0 0 1.25rem #eceae3; pointer-events: auto; }
+  #geheim h2 { display: inline-block; margin: 1rem 0 1.75rem; padding: 0.25em 0.4em 0.12em; border: 0.08em solid; border-radius: 0.12em; font-size: clamp(2.25rem, 8vw, 6.5rem); font-weight: 700; text-transform: uppercase; color: #b3201b; rotate: -5deg; }
+  #geheim .satz { margin-inline: auto; }
+  #geheim .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #eceae3; border: 2px solid #17171a; box-shadow: 0 0 0 0.5rem #eceae3; }
+  @media screen {
+    /* Der Stempel knallt aufs Papier. */
+    html.morph:not(.ruhig) #geheim h2 { transition: scale 0.18s 0.15s ease-in, opacity 0.05s 0.15s; }
+    html.morph:not(.ruhig) #geheim:not(.da) h2 { scale: 2.6; opacity: 0; transition: scale 0s 1s, opacity 0s 1s; }
+  }
+  @media (max-width: 700px) { #geheim .l4 { width: 14rem; } #geheim .l5 { width: 15.5rem; } #geheim .akte p > span { font-size: 0.875rem; } }
+</style>

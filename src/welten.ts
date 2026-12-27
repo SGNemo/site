@@ -18,8 +18,21 @@ import vornBild from './assets/suffering/vorn.webp';
 import figurenBild from './assets/suffering/figuren.webp';
 import figurenBogen from './assets/suffering/figuren.json';
 import szene from './assets/suffering/szene.json';
+import stadtDunkel from './assets/reaktor/dunkel.png';
+import stadtHell from './assets/reaktor/hell.png';
+import teilchenBild from './assets/reaktor/teilchen.png';
+import baeumeBild from './assets/kiosk/baeume.webp';
+import kioskBild from './assets/kiosk/kiosk.webp';
+import laterneBild from './assets/kiosk/laterne.webp';
+import typBild from './assets/kiosk/typ.webp';
+import zombieBild from './assets/kiosk/zombies.webp';
+import zombieBogen from './assets/kiosk/zombies.json';
+import ofenBild from './assets/walzwerk/glut.webp';
+import schmiedBild from './assets/walzwerk/glut-figur.webp';
+import zeichenBild from './assets/walzwerk/zeichen.webp';
 import { ameise } from './teile/ameise';
 import { da, lade } from './teile/bilder';
+import { ausschnitt, STADT } from './teile/stadt';
 
 type G = CanvasRenderingContext2D;
 export interface Welt {
@@ -59,12 +72,13 @@ const ZETTEL = ['Zahnarzt', 'Miete', 'Müll raus', 'Geschenk', 'Steuer', 'Wäsch
 /** Der Ausschnitt des Titelbilds mit dem Helden in der Mitte, der Fels liegt auf dem Weg. */
 const felsLage = (w: number, h: number, boden: number) => {
   const [b, hh] = szene.groesse;
-  const s = Math.max(w / (b * 0.62), boden / szene.boden, (h - boden) / (hh - szene.boden));
+  const s = Math.max(w / (b * 0.75), boden / szene.boden, (h - boden) / (hh - szene.boden));
   return { s, x: Math.min(0, Math.max(w - b * s, w / 2 - szene.mitte * s)), y: boden - szene.boden * s };
 };
 
 export function baue(): Record<string, Welt> {
   const [nemo, leute, dorf, bloecke, sand, wiese, diener, hinten, bosse, vorn, gestalten] = [fisch, krumel, welt, block, sandBild, wieseBild, dienerBild, hintenBild, bosseBild, vornBild, figurenBild].map(bild);
+  const [dunkel, hell, teilchen, baeume, kiosk, laterne, typ, zombies, ofen, schmied, zeichen] = [stadtDunkel, stadtHell, teilchenBild, baeumeBild, kioskBild, laterneBild, typBild, zombieBild, ofenBild, schmiedBild, zeichenBild].map(bild);
   return {
     // Riff voller Zettel: Was anfällt, steigt auf, wird abgehakt und zerplatzt.
     nemo: {
@@ -299,11 +313,11 @@ export function baue(): Record<string, Welt> {
       },
     },
     'nichts-tun': {
-      grund(g, w, h) {
+      grund(g, w, h, boden) {
         if (!da(wiese)) return;
         const { naturalWidth: b, naturalHeight: hh } = wiese;
         const s = Math.max(w / (b * 0.47), h / (hh * 0.83));
-        g.drawImage(wiese, w - b * s, h - hh * s, b * s, hh * s);
+        g.drawImage(wiese, w - b * s, Math.min(0, Math.max(h - hh * s, boden - 730 * s)), b * s, hh * s);
       },
       figur(g, i, x, y, m, t, links) {
         if (!da(diener)) return;
@@ -345,6 +359,184 @@ export function baue(): Record<string, Welt> {
         const { zelle: [b, h], fuss, bilder, arten } = figurenBogen;
         const s = (m / fuss) * 1.3;
         spiegel(g, x, y, !links, () => g.drawImage(gestalten, (Math.floor(t * 9 + i) % bilder) * b, (i % arten) * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
+      },
+    },
+    // Die dunkle Stadt von oben, ein paar Viertel haben schon Strom.
+    reaktor: {
+      grund(g, w, h, boden) {
+        if (!da(dunkel) || !da(hell)) return;
+        const px = Math.max(2, Math.ceil(Math.max(w / STADT[0], h / STADT[1])));
+        const [b, hh] = [Math.ceil(w / px), Math.ceil(h / px)];
+        const s = ausschnitt(dunkel, hell, b, hh, Math.min(560, STADT[0] - b), 0);
+        for (const [x, y, r] of [[0.3, 0.28, 0.3], [0.7, 0.1, 0.16], [0.72, 0.6, 0.24], [0.18, 0.86, 0.16]]) s.leuchte(x * b, y * hh, r * Math.max(b, hh));
+        s.leuchte(b / 2, boden / px, b * 0.14, 0.6);
+        s.male();
+        g.imageSmoothingEnabled = false;
+        g.drawImage(s.c, 0, 0, b * px, hh * px);
+      },
+      leben(g, w, h, _boden, t) {
+        // Funken fliegen im Kreis auseinander
+        for (let k = 0; k < 4; k++) {
+          const l = (t * 0.45 + k * 0.29) % 1;
+          const n = Math.floor(t * 0.45 + k * 0.29) + k * 13;
+          const [x, y] = [zufall(n) * w, zufall(n + 5) * h * 0.8];
+          for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * 2 * Math.PI + n;
+            g.globalAlpha = 1 - l;
+            g.fillStyle = ['#5fe3ff', '#ffb255', '#ff6ac8', '#ffd23c'][k];
+            g.fillRect(Math.round((x + Math.cos(a) * l * 90) / 2) * 2, Math.round((y + Math.sin(a) * l * 90) / 2) * 2, 6, 6);
+          }
+        }
+        g.globalAlpha = 1;
+      },
+      figur(g, i, x, y, m, t, links) {
+        if (!da(teilchen)) return;
+        const c = Math.max(2, Math.round((m * 0.8) / 16));
+        g.imageSmoothingEnabled = false;
+        g.fillStyle = ['#5fe3ff', '#ff8a3c', '#ff6ac8', '#ff4f5e'][i % 4];
+        for (let k = 1; k < 5; k++) {
+          g.globalAlpha = 0.5 - k * 0.1;
+          g.fillRect(Math.round(x + (links ? 1 : -1) * (3 + k * 3) * c - c), Math.round(y - 8 * c - c + Math.sin(t * 5 + i - k * 0.4) * c * 2), 2 * c, 2 * c);
+        }
+        g.globalAlpha = 1;
+        g.drawImage(teilchen, (i % 4) * 16, 0, 16, 16, Math.round(x - 8 * c), Math.round(y - 16 * c + Math.sin(t * 5 + i) * c * 2), 16 * c, 16 * c);
+        g.imageSmoothingEnabled = true;
+      },
+    },
+    // Nacht, Neonlicht und überall Augen. Jeder dritte Läufer ist der Typ, die anderen sind hinter ihm her.
+    kiosk: {
+      grund(g, w, h, boden) {
+        if (![baeume, kiosk, laterne, zombies].every(da)) return;
+        g.fillStyle = '#080d24';
+        g.fillRect(0, 0, w, h);
+        const b = Math.min(w * 0.66, boden * 0.86);
+        const [kx, ky] = [w * 0.52, boden - h * 0.06];
+        g.fillStyle = '#161d49';
+        g.fillRect(0, ky - h * 0.03, w, h * 0.24);
+        g.globalCompositeOperation = 'lighter';
+        for (const [x, y, r, f] of [[kx, ky - b * 0.6, b * 1.1, '255,90,170'], [kx, ky, b * 0.8, '255,210,120']] as const) {
+          const v = g.createRadialGradient(x, y, 0, x, y, r);
+          v.addColorStop(0, `rgba(${f},.5)`);
+          v.addColorStop(1, `rgba(${f},0)`);
+          g.fillStyle = v;
+          g.fillRect(0, 0, w, h);
+        }
+        g.globalCompositeOperation = 'source-over';
+        const z = zombieBogen.zelle;
+        const horde = (von: number, bis: number, m: number, n0: number) => {
+          for (let y = von, n = n0; y < bis; y += m * 0.36)
+            for (let x = -m; x < w + m; x += m * 0.6, n++) {
+              const [px, py] = [x + zufall(n) * m * 0.5, y + zufall(n + 2) * m * 0.3];
+              const hell = 1 - Math.hypot(px - kx, py - ky + b * 0.3) / (b * 1.05);
+              for (const [reihe, a] of [[0, 1], [zombieBogen.arten, hell]]) {
+                if (a <= 0) continue;
+                g.globalAlpha = Math.min(1, a);
+                spiegel(g, px, py, px > kx, () => g.drawImage(zombies, Math.floor(zufall(n + 4) * 8) * z, (reihe + Math.floor(zufall(n + 6) * 4)) * z, z, z, -m / 2, -m, m, m));
+              }
+              g.globalAlpha = 1;
+            }
+        };
+        const m = Math.max(34, h * 0.13);
+        horde(m * 0.4, ky - h * 0.04, m, 0);
+        g.drawImage(baeume, 0, 0, 256, 320, w * 0.02, ky - b * 0.75, b * 0.55, b * 0.69);
+        g.drawImage(kiosk, kx - b / 2, ky - b * (kiosk.naturalHeight / kiosk.naturalWidth), b, b * (kiosk.naturalHeight / kiosk.naturalWidth));
+        horde(boden + h * 0.2, h + m, m, 400);
+      },
+      leben(g, w, h, _boden, t) {
+        g.strokeStyle = 'rgba(170,190,255,.35)';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        for (let i = 0; i < 46; i++) {
+          const l = (t * (1.2 + zufall(i) * 0.6) + zufall(i + 40)) % 1;
+          const x = zufall(i + 80) * (w + 60) - l * 40;
+          g.moveTo(x, l * (h + 40) - 30);
+          g.lineTo(x - 4, l * (h + 40) - 6);
+        }
+        g.stroke();
+      },
+      figur(g, i, x, y, m, t, links) {
+        if (!da(typ) || !da(zombies)) return;
+        if (i % 3 === 0) {
+          const [c, b] = [typ.naturalHeight, m * 1.35];
+          return spiegel(g, x, y, links, () => g.drawImage(typ, (Math.floor(t * 11 + i) % 12) * c, 0, c, c, -b / 2, -b * 0.96, b, b));
+        }
+        const [z, b] = [zombieBogen.zelle, m * 1.2];
+        spiegel(g, x, y, links, () => g.drawImage(zombies, (Math.floor(t * 8 + i) % 8) * z, (zombieBogen.arten + (i % 4)) * z, z, z, -b / 2, -b * 0.95, b, b));
+      },
+    },
+    // Die Schmiede, es regnet Glut. Die Läufer rollen als Walzenzeichen durch.
+    walzwerk: {
+      grund(g, w, h, boden) {
+        if (![ofen, schmied].every(da)) return;
+        const s = Math.max(w / ofen.naturalWidth, h / ofen.naturalHeight) * 1.05;
+        g.drawImage(ofen, (w - ofen.naturalWidth * s) / 2, (h - ofen.naturalHeight * s) * 0.6, ofen.naturalWidth * s, ofen.naturalHeight * s);
+        const hh = Math.min(boden * 1.12, w * 1.05);
+        const b = (hh * schmied.naturalWidth) / schmied.naturalHeight;
+        g.drawImage(schmied, w * 0.5 - b / 2, boden + h * 0.12 - hh, b, hh);
+      },
+      leben(g, w, h, _boden, t) {
+        for (let i = 0; i < 26; i++) {
+          const l = (t * (0.12 + zufall(i) * 0.14) + zufall(i + 30)) % 1;
+          g.globalAlpha = Math.sin(l * Math.PI);
+          g.fillStyle = i % 3 ? '#ff8a2a' : '#ffe09a';
+          const r = 2 + zufall(i + 9) * 3;
+          g.beginPath();
+          g.arc(zufall(i + 60) * w + Math.sin(l * 9 + i) * 16, h * (1 - l), r, 0, 7);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+      },
+      figur(g, i, x, y, m) {
+        if (!da(zeichen)) return;
+        const b = m * 0.95;
+        g.save();
+        g.translate(x, y - b * 0.45);
+        g.rotate(x / (b * 0.45));
+        g.drawImage(zeichen, ((i * 3 + 1) % 7) * 160, (i % 3) * 160, 160, 160, -b / 2, -b / 2, b, b);
+        g.restore();
+      },
+    },
+    // Geschwärzt. Auch die Läufer.
+    geheim: {
+      grund(g, w, h, boden) {
+        g.fillStyle = '#eceae3';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = '#17171a';
+        const c = Math.max(15, h * 0.062);
+        for (let y = c * 0.8, z = 0; y < h; y += c * 1.55, z++) {
+          if (y > boden - h * 0.32 && y < boden + 6) continue; // hier läuft jemand
+          for (let x = 14, i = 0; x < w; i++) {
+            const b = (1.6 + zufall(z * 17 + i) * 6) * c;
+            g.fillRect(x, y, b, c);
+            x += b + c * 0.45;
+          }
+        }
+      },
+      figur(g, i, x, y, m, t, links) {
+        const [b, h] = [m * (0.62 + 0.3 * zufall(i)), m * 0.72];
+        spiegel(g, x, y, links, () => {
+          g.strokeStyle = '#17171a';
+          g.lineWidth = m * 0.075;
+          g.lineCap = 'round';
+          for (const s of [0, Math.PI]) {
+            const a = Math.sin(t * 9 + i + s);
+            g.beginPath();
+            g.moveTo(b * 0.18 * Math.cos(s), -m * 0.25);
+            g.lineTo(b * 0.18 * Math.cos(s) + a * m * 0.14, -Math.max(0, Math.cos(t * 9 + i + s)) * m * 0.08);
+            g.stroke();
+          }
+          const y0 = -m * 0.2 - h - Math.abs(Math.sin(t * 9 + i)) * m * 0.05;
+          g.fillStyle = '#eceae3';
+          g.fillRect(-b / 2 - 4, y0 - 4, b + 8, h + 8);
+          g.fillStyle = '#17171a';
+          g.fillRect(-b / 2, y0, b, h);
+          g.fillStyle = '#eceae3';
+          for (const ex of [0.08, 0.3]) {
+            g.beginPath();
+            g.ellipse(b * ex, y0 + h * 0.3, m * 0.055, m * ((t * 0.7 + i * 0.37) % 1 > 0.94 ? 0.008 : 0.055), 0, 0, 7);
+            g.fill();
+          }
+        });
       },
     },
   };

@@ -57,6 +57,14 @@ function setzeAktiv(k: number) {
     s.leiste.inert = i !== k;
     s.seite.classList.toggle('da', i === k);
   });
+  zeigeEintrag();
+}
+
+/** Auf schmalen Fenstern lässt sich die Leiste schieben. Der offene Eintrag soll zu sehen sein. */
+function zeigeEintrag() {
+  const { leiste } = szenen[aktiv];
+  const eintrag = leiste.querySelector<HTMLElement>('[aria-current]')!;
+  leiste.scrollLeft = aktiv ? eintrag.offsetLeft + eintrag.offsetWidth / 2 - leiste.clientWidth / 2 : 0;
 }
 
 /** Was ganz unter dem nächsten Abschnitt liegt oder noch gar nicht aufgegangen ist, malt nicht weiter. */
@@ -124,6 +132,7 @@ function miss(umgebaut = false) {
   ende = wurzel.scrollHeight - innerHeight;
   if (halte) scrollTo({ top: ganzUnten ? ende : k ? ziel(k) + teil * szenen[k].lang : morpht() ? Math.min(scrollY, szenen[1].oben) : scrollY, behavior: 'instant' });
   lage();
+  zeigeEintrag();
 }
 
 /** Scrollstelle, an der Abschnitt `k` ganz da ist. */
