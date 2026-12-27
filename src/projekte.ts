@@ -66,15 +66,15 @@ export const projekte: Projekt[] = [
   {
     id: 'nichts-tun',
     typ: 'teaser',
-    name: 'Do Nothing and Still Win',
-    kurz: 'Nichts tun',
+    name: 'Brew Another Day',
+    kurz: 'Brew',
     satz: '„Ich warte. Aber nicht umrühren!“',
   },
   {
     id: 'suffering',
     typ: 'teaser',
-    name: 'End my suffering',
+    name: 'End My Suffering',
     kurz: 'Suffering',
-    satz: 'Im Wald brennt noch ein Licht.',
+    satz: 'Vier von ihnen warten schon auf dich.',
   },
 ];

@@ -1,198 +1,162 @@
 ---
-// Wald, Gestalten und Held: end-my-suffering/assets, dort „alles schwarz und gestochen, Farbe kommt nur mit dem Licht“.
-// dunkel.webp und hell.webp sind dieselbe Szene ohne und mit Licht. Bilder und .json holt werkzeug/bilder.py neu.
+// Titelbild und Gegner: end-my-suffering/assets, geholt mit werkzeug/bilder.py. Drei Ebenen: Landschaft, Bosse, Fels mit den Helden.
 import '@fontsource/grenze-gotisch/latin-700.css';
 import '@fontsource/grenze/latin-500.css';
 import Abschnitt from '../components/Abschnitt.astro';
 import Bewegung from '../components/Bewegung.astro';
-import dunkel from '../assets/suffering/dunkel.webp';
-import hell from '../assets/suffering/hell.webp';
-import held from '../assets/suffering/held.webp';
-import figuren from '../assets/suffering/figuren.webp';
+import hinten from '../assets/suffering/hinten.webp';
+import bosse from '../assets/suffering/bosse.webp';
+import vorn from '../assets/suffering/vorn.webp';
 ---
 <Abschnitt id="suffering">
   <Fragment slot="bild">
-    <canvas data-dunkel={dunkel.src} data-hell={hell.src} data-held={held.src} data-figuren={figuren.src} aria-hidden="true"></canvas>
+    <canvas data-hinten={hinten.src} data-bosse={bosse.src} data-vorn={vorn.src} aria-hidden="true"></canvas>
     <Bewegung />
   </Fragment>
 </Abschnitt>
 <script>
   import { buehne, steht } from '../bewegung';
   import { da, lade } from '../teile/bilder';
-  import bogen from '../assets/suffering/figuren.json';
-  import ritter from '../assets/suffering/held.json';
   import szene from '../assets/suffering/szene.json';
 
-  const { groesse: BILD, feuer: FEUER, held: HELD, augen: AUGEN } = szene;
-  const GEIST = bogen.arten.findIndex((a) => a.name === 'irrlicht');
+  const { sin, min, max, hypot, random } = Math;
+  const [B, H] = szene.groesse;
+  const BOSSE = szene.bosse as [number, number, number, string][];
   const abschnitt = document.querySelector<HTMLElement>('#suffering')!;
   const canvas = abschnitt.querySelector('canvas')!;
-  const schicht = document.createElement('canvas'); // nur das, was gerade im Licht liegt
-  const s2 = schicht.getContext('2d')!;
   let zeit = 0;
-  let zeiger: [number, number] | undefined; // in Szenenmaßen
-  let geist = { x: 640, y: 560, links: false };
-  let lichter: { x: number; y: number; t: number }[] = [];
+  let zeiger: [number, number] | undefined; // in Bildmaßen
+  let blick = [0, 0]; // -1 bis 1, die Ebenen verschieben sich dagegen
   let lage = { s: 1, x: 0, y: 0 };
+  const schein = BOSSE.map(() => 0.35);
+  let blitz: { zug: [number, number][][]; x: number; y: number; alt: number } | undefined;
+  let naechster = 3;
+
+  /** Ein Blitz schlägt aus den Wolken nach (x, y), hinter den Bossen. */
+  const schlage = (x: number, y: number) => {
+    const ast = (vx: number, vy: number, nx: number, ny: number, teile: number) => {
+      const zug: [number, number][] = [[vx, vy]];
+      for (let i = 1; i <= teile; i++) {
+        const l = i / teile;
+        const weit = i < teile ? 46 : 0;
+        zug.push([vx + (nx - vx) * l + (random() - 0.5) * weit, vy + (ny - vy) * l + (random() - 0.5) * weit * 0.5]);
+      }
+      return zug;
+    };
+    const stamm = ast(x + (random() - 0.5) * 320, -40, x, y, 11);
+    const zweige = [3, 5, 7].map((i) => ast(...stamm[i], stamm[i][0] + (random() < 0.5 ? -1 : 1) * (90 + random() * 130), stamm[i][1] + 70 + random() * 90, 5));
+    blitz = { zug: [stamm, ...zweige], x, y, alt: 0 };
+    naechster = 6 + random() * 7;
+  };
 
   const neu = buehne(canvas, (g, w, h, dt) => {
-    if (![nacht, tag, held, figuren].every(da)) return;
+    if (![hinten, bosse, vorn].every(da)) return;
     zeit += dt;
-    const s = Math.max(w / BILD[0], h / BILD[1]);
-    lage = { s, x: (w - BILD[0] * s) * (w <= 700 ? 0.6 : 0.5), y: h - BILD[1] * s };
+    const hoch = w < h * 1.1;
+    // Hochkant steht das Bild unten, darüber geht der Himmel weiter.
+    const s = max(w / B, (h * (hoch ? 0.68 : 1)) / H) * 1.04;
+    lage = { s, x: hoch ? min(0, max(w - B * s, w / 2 - szene.mitte * s)) : (w - B * s) * 0.5, y: h - H * s * (hoch ? 1 : 0.98) };
+    const ziel = steht() ? [0, 0] : zeiger ? [(zeiger[0] / B) * 2 - 1, (zeiger[1] / H) * 2 - 1] : [sin(zeit * 0.2) * 0.5, 0];
+    blick = blick.map((v, i) => v + (max(-1, min(1, ziel[i])) - v) * min(1, dt * 3));
 
-    // Das Irrlicht schwebt dem Zeiger nach. Ohne Zeiger zieht es allein seine Runde.
-    const [zx, zy] = zeiger ?? [960 + Math.sin(zeit * 0.31) * (w <= 700 ? 260 : 700), 640 + Math.sin(zeit * 0.47) * 200];
-    const k = Math.min(1, dt * 2.6);
-    if (Math.abs(zx - geist.x) > 6) geist.links = zx < geist.x;
-    geist.x += (zx - geist.x) * k;
-    geist.y += (zy - geist.y) * k;
-
-    const flackern = steht() ? 0 : Math.sin(zeit * 11) * 0.02 + Math.sin(zeit * 17.3) * 0.015;
-    // Jedes Licht hat seine Farbe: Feuer, die Axt des Helden, das Irrlicht und die Fackeln der Besucher.
-    const quellen: [number, number, number, string][] = [
-      [FEUER[0], FEUER[1], 480 * (1 + flackern), '255,150,72'],
-      [HELD[0], HELD[1] - 130, 330, '150,105,255'],
-      [geist.x, geist.y, (w <= 700 ? 300 : 350) * (1 - flackern), '190,255,226'],
-      ...lichter.map((l): [number, number, number, string] => [l.x, l.y, 260 * Math.min(1, l.t * 2.5) * (1 + flackern), '255,176,92']),
-    ];
-
-    const d = canvas.width / w;
-    if (schicht.width !== canvas.width || schicht.height !== canvas.height) {
-      schicht.width = canvas.width;
-      schicht.height = canvas.height;
-    }
-    s2.setTransform(d * s, 0, 0, d * s, d * lage.x, d * lage.y);
-    s2.globalCompositeOperation = 'source-over';
-    s2.fillStyle = '#000';
-    s2.fillRect(-9, -9, BILD[0] + 18, BILD[1] + 18);
-    s2.globalCompositeOperation = 'lighter';
-    for (const [x, y, r, farbe] of quellen) {
-      const v = s2.createRadialGradient(x, y, 0, x, y, r);
-      v.addColorStop(0, `rgba(${farbe},1)`);
-      v.addColorStop(0.45, `rgba(${farbe},.72)`);
+    g.fillStyle = '#10161f';
+    g.fillRect(0, 0, w, h);
+    const ebene = (bild: HTMLImageElement, tiefe: number) => g.drawImage(bild, lage.x - blick[0] * tiefe * s, lage.y - blick[1] * tiefe * 0.5 * s, B * s, H * s);
+    const fleck = (x: number, y: number, r: number, farbe: string, a: number, tiefe = 0) => {
+      const [mx, my] = [lage.x + (x - blick[0] * tiefe) * s, lage.y + (y - blick[1] * tiefe * 0.5) * s];
+      const v = g.createRadialGradient(mx, my, 0, mx, my, r * s);
+      v.addColorStop(0, `rgba(${farbe},${a})`);
       v.addColorStop(1, `rgba(${farbe},0)`);
-      s2.fillStyle = v;
-      s2.fillRect(x - r, y - r, 2 * r, 2 * r);
-    }
-    s2.globalCompositeOperation = 'multiply';
-    s2.drawImage(tag, 0, 0);
-
-    g.drawImage(nacht, lage.x, lage.y, BILD[0] * s, BILD[1] * s);
-    g.globalCompositeOperation = 'lighter';
-    g.drawImage(schicht, 0, 0, w, h);
-    g.globalCompositeOperation = 'source-over';
-    g.save();
-    g.translate(lage.x, lage.y);
-    g.scale(s, s);
-
-    const glut = (x: number, y: number, r: number, farbe: string, a: number) => {
-      const v = g.createRadialGradient(x, y, 0, x, y, r);
-      v.addColorStop(0, farbe);
-      v.addColorStop(1, 'transparent');
-      g.globalAlpha = a;
       g.fillStyle = v;
-      g.fillRect(x - r, y - r, 2 * r, 2 * r);
-      g.globalAlpha = 1;
+      g.fillRect(mx - r * s, my - r * s, 2 * r * s, 2 * r * s);
     };
+    ebene(hinten, 4);
+    if (hoch) {
+      const v = g.createLinearGradient(0, lage.y, 0, lage.y + 90);
+      v.addColorStop(0, '#10161f');
+      v.addColorStop(1, 'rgba(16,22,31,0)');
+      g.fillStyle = v;
+      g.fillRect(0, lage.y - 12, w, 102);
+    }
+
+    // Wolken ziehen
     g.globalCompositeOperation = 'lighter';
-    for (const [x, y, r, farbe] of quellen) glut(x, y, r * 0.75, `rgba(${farbe},1)`, 0.16);
-    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 5; i++) fleck(((i * 530 + zeit * (16 + i * 4)) % 2700) - 350, 90 + (i % 3) * 90, 330, '120,140,170', 0.09);
 
-    // Augen gehen nur auf, wo es dunkel ist.
-    (AUGEN as [number, number, number, string][]).forEach(([x, y, a, farbe], i) => {
-      const nah = Math.min(...quellen.map(([qx, qy, r]) => Math.hypot(qx - x, qy - y) / r));
-      const blinzelt = (zeit * 0.37 + i * 0.29) % 1 < 0.05;
-      const da = Math.max(0, Math.min(1, (nah - 0.6) * 3)) * (blinzelt ? 0 : 1);
-      if (!da) return;
-      const blick = Math.sign(geist.x - x) * 1.5;
-      g.globalAlpha = da;
-      g.fillStyle = farbe;
-      for (const q of [-1, 1]) {
-        g.beginPath();
-        g.ellipse(x + (q * a) / 2 + blick, y, a * 0.26, a * 0.2, q * 0.35, 0, 7);
-        g.fill();
+    // Gewitter
+    if (!steht()) {
+      naechster -= dt;
+      if (naechster < 0) schlage(300 + random() * 1400, 330 + random() * 120);
+    } else blitz = undefined; // Sonst bliebe ein Blitz beim Anhalten stehen.
+    if (blitz) {
+      blitz.alt += dt;
+      const l = blitz.alt / 0.75;
+      if (l >= 1) blitz = undefined;
+      else {
+        fleck(blitz.x, blitz.y * 0.5, 900, '150,180,255', 0.5 * (1 - l) ** 2);
+        g.lineCap = g.lineJoin = 'round';
+        blitz.zug.forEach((zug, i) => {
+          for (const [breit, farbe, a] of [[14, '120,150,255', 0.3], [4, '235,242,255', 0.95]] as const) {
+            g.lineWidth = breit * s * (i ? 0.5 : 1);
+            g.strokeStyle = `rgba(${farbe},${(1 - l) * a})`;
+            g.beginPath();
+            for (const [x, y] of zug) g.lineTo(lage.x + x * s, lage.y + y * s);
+            g.stroke();
+          }
+        });
       }
-      g.globalAlpha = 1;
-      glut(x, y, a * 2.2, farbe, 0.25 * da);
+    }
+
+    // Die Bosse. Wen der Zeiger trifft, der glüht auf.
+    BOSSE.forEach(([x, y, r, farbe], i) => {
+      const nah = zeiger ? max(0, 1 - hypot(zeiger[0] - x, zeiger[1] - y) / (r * 1.7)) : 0;
+      const soll = nah > 0.25 ? 1 : steht() ? 0.5 : 0.3 + 0.2 * sin(zeit * 0.9 + i * 1.7);
+      schein[i] += (soll - schein[i]) * (steht() ? 1 : min(1, dt * 5));
+      fleck(x, y + r * 0.4, r * 1.7, farbe, 0.4 * schein[i], 9);
     });
+    g.globalCompositeOperation = 'source-over';
+    ebene(bosse, 9);
+    g.globalCompositeOperation = 'lighter';
+    BOSSE.forEach(([x, y, r, farbe], i) => {
+      if (schein[i] > 0.5) fleck(x, y, r * 0.8, farbe, (schein[i] - 0.5) * 0.7, 9);
+    });
+    // Nebel im Tal
+    for (let i = 0; i < 6; i++) fleck(((i * 460 + zeit * (22 + (i % 3) * 9)) % 2900) - 400, 560 + (i % 3) * 50, 300, '130,150,175', 0.12, 12);
+    g.globalCompositeOperation = 'source-over';
+    ebene(vorn, 22);
 
-    // Lagerfeuer
-    for (let i = 0; i < 9; i++) {
-      const l = steht() ? 0.35 : (zeit * (0.8 + (i % 3) * 0.2) + i * 0.13) % 1;
-      const x = FEUER[0] + Math.sin(i * 2.4) * 26 * (1 - l) + Math.sin(zeit * 5 + i) * 5;
-      const r = 26 * (1 - l) + 3;
-      g.globalAlpha = 1 - l * 0.8;
-      g.fillStyle = l < 0.25 ? '#ffe9a0' : l < 0.55 ? '#ffb03a' : '#e8521c';
-      g.beginPath();
-      g.moveTo(x - r * 0.6, FEUER[1] + 12 - l * 85);
-      g.quadraticCurveTo(x - r * 0.5, FEUER[1] - 14 - l * 85, x + Math.sin(zeit * 6 + i) * 6, FEUER[1] - r * 1.8 - l * 85);
-      g.quadraticCurveTo(x + r * 0.5, FEUER[1] - 14 - l * 85, x + r * 0.6, FEUER[1] + 12 - l * 85);
-      g.fill();
+    // Die Kerzen auf der Krone, ihr Licht und ihre Funken
+    g.globalCompositeOperation = 'lighter';
+    const [kx, ky] = szene.krone;
+    fleck(kx, ky, 150 + (steht() ? 0 : sin(zeit * 11) * 6 + sin(zeit * 17) * 5), '255,160,70', 0.4, 22);
+    for (let i = 0; i < 30; i++) {
+      const l = (zeit * (0.09 + (i % 5) * 0.02) + i * 0.173) % 1;
+      const x = kx + sin(i * 9) * 22 + sin(l * 5 + i) * 26 + l * (110 + (i % 7) * 40) * (i % 3 ? 1 : -0.6);
+      fleck(x, ky - 12 - l * 430, 7, '255,190,100', (1 - l) * 0.95, 22);
     }
-    g.globalAlpha = 1;
-    if (!steht())
-      for (let i = 0; i < 26; i++) {
-        const l = (zeit * (0.16 + (i % 5) * 0.03) + i * 0.17) % 1;
-        g.globalAlpha = (1 - l) * 0.9;
-        g.fillStyle = '#ffb45a';
-        g.fillRect(FEUER[0] + Math.sin(i * 5 + l * 5) * (30 + l * 120), FEUER[1] - 40 - l * 460, 4, 4);
-      }
-    g.globalAlpha = 1;
-
-    // Der Held steht und atmet, alle paar Sekunden wirbelt er seine Axt.
-    const [hb, hh] = ritter.zelle;
-    const takt = zeit % 7;
-    const wirbel = takt > 5.2 ? Math.min(ritter.bilder - 1, Math.floor(((takt - 5.2) / 1.8) * ritter.bilder)) : 0;
-    const atem = 1 + Math.sin(zeit * 2.2) * 0.008;
-    g.drawImage(held, (wirbel % ritter.spalten) * hb, Math.floor(wirbel / ritter.spalten) * hh, hb, hh, HELD[0] - ritter.fuss[0], HELD[1] - ritter.fuss[1] * atem, hb, hh * atem);
-
-    for (const l of lichter) {
-      l.t += dt;
-      g.fillStyle = '#5b3a1e';
-      g.fillRect(l.x - 3, l.y, 6, 34);
-      glut(l.x, l.y, 40, '#ffcf6a', 0.9);
-      g.fillStyle = '#ffe9a0';
-      g.beginPath();
-      g.arc(l.x, l.y, 9 + flackern * 60, 0, 7);
-      g.fill();
-    }
-
-    // Nebel zieht über den Boden
-    for (let i = 0; i < 4; i++) {
-      const x = ((i * 620 + zeit * (14 + i * 5)) % 2700) - 400;
-      g.save();
-      g.translate(x, 700 + i * 90);
-      g.scale(1, 0.22);
-      glut(0, 0, 420, '#7f93a8', 0.13);
-      g.restore();
-    }
-
-    const [fb, fh] = bogen.zelle;
-    const bild = Math.floor(zeit * 6) % bogen.bilder;
-    g.translate(geist.x, geist.y + 60 + Math.sin(zeit * 2.4) * 12);
-    if (geist.links === bogen.arten[GEIST].rechts) g.scale(-1, 1);
-    g.drawImage(figuren, bild * fb, GEIST * fh, fb, fh, -fb / 2, -bogen.fuss, fb, fh);
-    g.restore();
+    g.globalCompositeOperation = 'source-over';
   });
-  const nacht = lade(canvas.dataset.dunkel!, neu);
-  const tag = lade(canvas.dataset.hell!, neu);
-  const held = lade(canvas.dataset.held!, neu);
-  const figuren = lade(canvas.dataset.figuren!, neu);
+  const hinten = lade(canvas.dataset.hinten!, neu);
+  const bosse = lade(canvas.dataset.bosse!, neu);
+  const vorn = lade(canvas.dataset.vorn!, neu);
 
   const hier = (e: MouseEvent): [number, number] => {
     const r = canvas.getBoundingClientRect();
     return [(e.clientX - r.left - lage.x) / lage.s, (e.clientY - r.top - lage.y) / lage.s];
   };
-  abschnitt.addEventListener('pointermove', (e) => (zeiger = hier(e)), { passive: true });
-  abschnitt.addEventListener('pointerleave', () => (zeiger = undefined));
-  // Wer klickt, lässt eine Fackel stehen.
-  abschnitt.addEventListener('click', (e) => {
-    if ((e.target as Element).closest('a, button')) return;
-    const [x, y] = hier(e);
-    lichter.push({ x, y, t: steht() ? 1 : 0 });
-    if (lichter.length > 7) lichter.shift();
+  abschnitt.addEventListener('pointermove', (e) => {
+    zeiger = hier(e);
     neu();
+  }, { passive: true });
+  abschnitt.addEventListener('pointerleave', () => {
+    zeiger = undefined;
+    neu();
+  });
+  // Ein Klick ruft den Blitz. Höchstens einer zugleich, damit es nie flackert.
+  abschnitt.addEventListener('click', (e) => {
+    if (steht() || blitz || (e.target as Element).closest('a, button')) return;
+    const [x, y] = hier(e);
+    schlage(x, max(160, min(620, y)));
   });
 </script>
 <style is:global>
@@ -206,10 +170,10 @@ import figuren from '../assets/suffering/figuren.webp';
   #suffering canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   #suffering .erster { align-items: start; padding-top: calc(var(--hoehe) + clamp(2rem, 9vh, 7rem)); pointer-events: none; }
   #suffering .text { text-shadow: 0 0 12px #000, 0 2px 4px #000; }
-  /* Licht und Fackeln dürfen auch hinter die Schrift. Dieser Schatten hält sie lesbar. */
+  /* Blitze dürfen auch hinter die Schrift. Dieser Schatten hält sie lesbar. */
   #suffering .text { position: relative; isolation: isolate; }
-  #suffering .text::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem -1.25rem; background: rgba(3, 3, 5, 0.86); filter: blur(1.25rem); }
-  #suffering h2 { font-weight: 700; font-size: clamp(3.25rem, 8.5vw, 8.5rem); line-height: 0.88; color: #f4ecd8; }
+  #suffering .text::before { content: ''; position: absolute; z-index: -1; inset: -1.5rem -1.25rem; background: rgba(8, 11, 17, 0.62); filter: blur(1.5rem); }
+  #suffering h2 { max-width: 5.4em; font-weight: 700; font-size: clamp(3.25rem, min(8vw, 14vh), 8rem); line-height: 0.88; color: #f4ecd8; }
   #suffering .bald { color: #ffb45a; }
   #suffering .satz { font-size: 1.5rem; }
   #suffering .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #0d0918; border-color: #4b4258; border-radius: 10px; }

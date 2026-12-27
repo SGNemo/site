@@ -7,10 +7,11 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const ordner = process.argv[2] ?? '.';
 const browser = await chromium.launch();
 const seite = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await seite.clock.install({ time: new Date('2027-05-15T20:00:00') }); // sonst steht je nach Datum ein Weihnachtsbaum im Dorf
 await seite.goto('http://localhost:4501/?intro=0');
 await seite.addStyleTag({ content: '.mm-ui, .mm-foot, .mm-cap { display: none !important } #mainmenu .mm-world::after { display: none !important }' });
 for (let i = 0; i < 6; i++) {
-  await seite.waitForTimeout(4500);
+  await seite.waitForTimeout(900);
   await seite.screenshot({ path: `${ordner}/dorf-${i}.png` });
 }
 await browser.close();

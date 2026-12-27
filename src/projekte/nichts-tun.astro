@@ -1,5 +1,5 @@
 ---
-// Figuren, Kessel und Landschaft: Do-nothing-and-still-Win/stil. Die Welt ist grau und wird nur um den Kessel bunt, wie dort.
+// Figuren, Kessel und Landschaft: Brew Another Day, geholt mit werkzeug/bilder.py. Ein alter Film, der nur um den Kessel bunt wird, wie dort.
 import '@fontsource/lobster/latin-400.css';
 import Abschnitt from '../components/Abschnitt.astro';
 import Bewegung from '../components/Bewegung.astro';
@@ -10,6 +10,7 @@ import diener from '../assets/nichts-tun/diener.webp';
 <Abschnitt id="nichts-tun">
   <Fragment slot="bild">
     <canvas data-wiese={wiese.src} data-kessel={kessel.src} data-diener={diener.src} aria-hidden="true"></canvas>
+    <i class="film" aria-hidden="true"></i>
     <p class="stand" aria-hidden="true"></p>
     <Bewegung />
   </Fragment>
@@ -68,11 +69,11 @@ import diener from '../assets/nichts-tun/diener.webp';
 
     const oben = text.offsetTop + text.offsetHeight + 10; // Der Kessel bleibt unter dem Text.
     const fuss = h * (w <= 700 ? 0.82 : 0.86);
-    const m = max(90, min(fuss - oben, h * 0.5, w * 0.7)); // Höhe des Kessels
+    const m = max(90, min(fuss - oben, h * 0.56, w * 0.8)); // Höhe des Kessels
     const cx = w / 2;
-    const mund = fuss - m * 0.86;
+    const mund = fuss - (m * (topf.fuss - topf.mund)) / topf.zelle[1];
     const [db, dh] = bogen.zelle;
-    const klein = (m / topf.zelle[1]) * 1.02;
+    const klein = (m / topf.zelle[1]) * 1.15;
 
     const spucke = (fertig = false) => {
       const a = random() * 2 * PI;
@@ -137,7 +138,7 @@ import diener from '../assets/nichts-tun/diener.webp';
       const stufe = min(topf.stufen - 1, floor(glut * topf.stufen));
       const [kb, kh] = topf.zelle;
       const breit = (m * kb) / kh;
-      g.drawImage(kessel, (floor(t * (8 + stufe * 4)) % topf.bilder) * kb, stufe * kh, kb, kh, cx - breit / 2, fuss - m * 0.945, breit, m);
+      g.drawImage(kessel, (floor(t * (8 + stufe * 4)) % topf.bilder) * kb, stufe * kh, kb, kh, cx - breit / 2, fuss - (m * topf.fuss) / kh, breit, m);
     }]);
     zeichne.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
 
@@ -162,6 +163,21 @@ import diener from '../assets/nichts-tun/diener.webp';
     rand.addColorStop(1, 'rgba(22,14,22,.75)');
     g.fillStyle = rand;
     g.fillRect(0, 0, w, h);
+
+    // Kratzer und Staub, solange der Film noch alt ist
+    const alt = 1 - glut * 0.8;
+    const zug = floor(t * 12);
+    const wurf = (n: number) => ((sin((zug + n) * 91.7) * 4375.85) % 1 + 1) % 1;
+    g.strokeStyle = g.fillStyle = `rgba(246,235,210,${0.4 * alt})`;
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 2; i++) {
+      const x = wurf(floor(zug / 9) * 7 + i - zug) * w + wurf(i) * 5;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x + 4, h);
+      g.stroke();
+    }
+    for (let i = 0; i < 9; i++) g.fillRect(wurf(i * 3) * w, wurf(i * 3 + 1) * h, 2 + wurf(i * 3 + 2) * 5, 2);
 
     // Wer lange genug nichts tut, bekommt Gold aus dem Kessel. Es bleibt unter dem Text.
     if (sieg && gold.length < 70) gold.push({ x: cx + (random() - 0.5) * m * 0.4, y: mund, vx: (random() - 0.5) * w * 0.9, vy: -Math.sqrt(2.2 * h * max(30, mund - oben) * (0.4 + 0.6 * random())), dreh: random() * 6 });
@@ -196,8 +212,12 @@ import diener from '../assets/nichts-tun/diener.webp';
   #nichts-tun .leiste a { font: 1.25rem var(--titel); }
   #nichts-tun .leiste a[aria-current] { border-radius: 0 0 14px 14px; box-shadow: 0 0 0 3px #f6ebd2; }
   #nichts-tun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Der Filmstreifen: links und rechts Löcher */
+  #nichts-tun .film { --rand: clamp(1rem, 3.2vw, 3.5rem); position: absolute; inset: 0; pointer-events: none; border-inline: var(--rand) solid #100b0f; }
+  #nichts-tun .film::before, #nichts-tun .film::after { content: ''; position: absolute; inset-block: 0; width: calc(var(--rand) * 0.48); left: calc(var(--rand) * -0.74); background: repeating-linear-gradient(#f6ebd2 0 calc(var(--rand) * 0.62), #0000 0 calc(var(--rand) * 1.24)); }
+  #nichts-tun .film::after { left: auto; right: calc(var(--rand) * -0.74); }
   #nichts-tun .erster { align-items: start; justify-items: center; text-align: center; padding-top: calc(var(--hoehe) + min(6vh, 3.5rem)); padding-bottom: 45vh; pointer-events: none; }
-  #nichts-tun h2 { max-width: 12em; font-size: clamp(2.75rem, min(7vw, 12vh), 6.5rem); font-weight: 400; line-height: 1; color: #ffc93a; margin: 0.25rem 0 0.75rem; text-shadow: 0 3px 0 #1a1218, 3px 0 0 #1a1218, -3px 0 0 #1a1218, 0 -3px 0 #1a1218, 0 8px 0 #1a1218; }
+  #nichts-tun h2 { max-width: 12em; font-size: clamp(2.75rem, min(7vw, 12vh), 6.5rem); font-weight: 400; line-height: 1; color: #f6ebd2; margin: 0.25rem 0 0.75rem; text-shadow: 0 3px 0 #1a1218, 3px 0 0 #1a1218, -3px 0 0 #1a1218, 0 -3px 0 #1a1218, 0 8px 0 #c8362b, 0 11px 0 #1a1218; }
   #nichts-tun .satz { margin-inline: auto; }
   #nichts-tun .bald { font-weight: 600; }
   #nichts-tun .bewegung { position: absolute; z-index: 2; right: max(5vw, 1.25rem); bottom: 1.25rem; min-height: 2.75rem; background: #2a2026; border: 3px solid #f6ebd2; border-radius: 14px; }
