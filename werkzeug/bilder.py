@@ -3,16 +3,17 @@
     python3 werkzeug/bilder.py <kruemelbruch|ameisen|nichts-tun|suffering> <Ordner des Spiels>
 
 Alles landet unter src/assets/<id>/. Maße und Reihenfolgen stehen in der .json daneben, die Seite liest sie von dort.
-Braucht Pillow und numpy, für den Helden und das Dorf außerdem Playwright und `npm ci` im Spiel.
+Braucht Pillow und numpy. nichts-tun (Brew Another Day) startet dazu Godot unter xvfb-run, das Spiel muss einmal importiert sein.
 """
 import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 HIER = Path(__file__).parent
 ASSETS = HIER.parent / 'src/assets'
@@ -73,8 +74,13 @@ def ameisen(spiel):
     sand.resize((512, 512)).save(ASSETS / 'ameisen/sand.jpg', quality=80)
 
 
-# --- Do Nothing and Still Win ------------------------------------------------------------------------------------------
-DIENER = ['diener-1-winzling', 'diener-2-spucker', 'diener-3-brocken', 'diener-4-kracher', 'skelett', 'pilz', 'geist', 'golem', 'feuerteufel', 'bombenschleim', 'irrlicht', 'mix-drache']
+# --- Brew Another Day --------------------------------------------------------------------------------------------------
+# Keine `mix-*`: Die Mischungen sollen Spieler selbst entdecken.
+DIENER = ['diener-1-winzling', 'diener-2-spucker', 'diener-3-brocken', 'diener-4-kracher', 'skelett', 'pilz', 'geist', 'golem', 'feuerteufel', 'bombenschleim', 'suppenhuhn', 'trommelhase']
+
+# Was vor der fotografierten Landschaft steht: Ding, Fuß (x, y), Größe
+BAUTEN = [('schloss', 330, 610, 1.6), ('kapelle', 1600, 560, 1.6), ('baum-1', 1300, 480, 1.3), ('baum-2', 640, 500, 1.2), ('kuerbis-1', 560, 700, 1.1), ('kuerbis-2', 1370, 660, 1.1),
+          ('scheuche', 1790, 800, 1.7), ('grab-1', 150, 800, 1.5), ('grab-3', 1540, 770, 1.4), ('baum-1', 90, 960, 1.9), ('kuerbis-1', 1700, 960, 1.4), ('stumpf', 400, 940, 1.3)]
 
 
 def godot_bilder(pfad):
@@ -99,19 +105,58 @@ def godot_bilder(pfad):
     return alle
 
 
+def topf(blatt, teile, stufe, takt):
+    """Der Kessel aus seinen Einzelteilen, so zusammengesetzt wie in scripts/kessel.gd. Vier Pixel sind dort ein Maß, y zeigt nach oben."""
+    B, H, X, Y = 400, 480, 200, 288
+    o = Image.new('RGBA', (B, H))
+
+    def teil(name, x=0.0, y=0.0, sx=1.0, sy=1.0, spiegel=False):
+        l, u, b, h, px, py = teile[name]
+        im = blatt.crop((l, u, l + b, u + h)).resize((int(b * sx), int(h * sy)), MITTEL)
+        if spiegel:
+            im, px = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT), b - px
+        lage = Image.new('RGBA', (B, H))
+        lage.paste(im, (round(X + x * 4 - px * sx), round(Y - y * 4 - py * sy)))
+        o.alpha_composite(lage)
+
+    d = ImageDraw.Draw(o)
+    for farbe, dick in (('#f6ebd2', 24), ('#1a1218', 14)):
+        for s in (-1, 1):
+            d.line((X + s * 40, Y + 10, X + s * 50, Y + 152), fill=farbe, width=dick)
+            arm = [(X + s * 126, Y - 70), (X + s * 172, Y - 34), (X + s * 134, Y + 4)]
+            d.line(arm, fill=farbe, width=dick, joint='curve')
+    for s in (-1, 1):
+        teil('schuh', s * 14, -41, 1.3, 1.3, s < 0)
+    teil('saum')
+    teil(f'sud{stufe}{takt}')
+    teil('bauch')
+    if f'tropf{stufe}' in teile:
+        teil(f'tropf{stufe}')
+    for s in (-1, 1):
+        teil('griff', s * 32.5, 24.5)
+        teil('backe', s * 21, 8, 1.4, 1.4)
+        teil('auge', s * 9 + 2, 17.5)
+        teil('pupille', s * 9 + 4, 16.5)
+        teil('faust', s * 31, 0, 1.15, 1.15, s > 0)
+    teil(f'mund{stufe}', 2, 3.5)
+    teil('nase', 3, 9)
+    return o
+
+
 def nichts_tun(spiel):
     stil, ziel = spiel / 'stil', ASSETS / 'nichts-tun'
     fuesse = json.load(open(stil / 'uebersicht.json'))
 
-    kessel = godot_bilder(stil / 'figuren/kessel')
-    stufen = ['glimmt', 'brodelt', 'kocht', 'glueht']
-    b, h = (int(v * 0.72) for v in kessel['glimmt'][0].size)
-    o = Image.new('RGBA', (b * 8, h * len(stufen)))
-    for r, stufe in enumerate(stufen):
-        for i, q in enumerate(verteilt(kessel[stufe], 8)):
-            o.paste(q.resize((b, h), MITTEL), (i * b, r * h))
+    blatt = Image.open(stil / 'kessel/kessel.png').convert('RGBA')
+    teile = json.load(open(stil / 'kessel/teile.json'))['kessel']['teile']
+    b, h = 400, 480
+    o = Image.new('RGBA', (b * 6, h * 4))
+    for r in range(4):
+        for i in range(6):
+            o.paste(topf(blatt, teile, r, i), (i * b, r * h))
     o.save(ziel / 'kessel.webp', quality=82)
-    schreibe('nichts-tun/kessel.json', {'zelle': [b, h], 'bilder': 8, 'stufen': len(stufen)})
+    schreibe('nichts-tun/kessel.json', {'zelle': [b, h], 'bilder': 6, 'stufen': 4, 'mund': 105, 'fuss': 456})
+    topf(blatt, teile, 2, 1).resize((200, 240), FEIN).save(ASSETS / 'home/nichts-tun.png')
 
     # Je Art eine Zeile: 7 laufen, 1 erschrocken
     b, h, unten = 168, 150, 10
@@ -119,7 +164,7 @@ def nichts_tun(spiel):
     for r, name in enumerate(DIENER):
         a = godot_bilder(stil / f'figuren/{name}')
         fx, fy = fuesse[f'figuren/{name}']['fuss']
-        q = {'mix-drache': 0.45, 'golem': 0.62, 'diener-3-brocken': 0.62}.get(name, 0.72)
+        q = {'golem': 0.62, 'diener-3-brocken': 0.62}.get(name, 0.72)
         for i, f in enumerate(verteilt(a['laufen'], 7) + [a['getroffen'][len(a['getroffen']) // 2]]):
             f = f.resize((int(f.width * q), int(f.height * q)), MITTEL)
             zelle = Image.new('RGBA', (b, h))
@@ -128,89 +173,60 @@ def nichts_tun(spiel):
     o.save(ziel / 'diener.webp', quality=80)
     schreibe('nichts-tun/diener.json', {'zelle': [b, h], 'fuss': h - unten, 'laufen': 7, 'arten': len(DIENER)})
 
-    wiese(stil / 'landschaft').save(ziel / 'wiese.webp', quality=78)
-    kessel['kocht'][0].resize((190, 176), MITTEL).save(ASSETS / 'home/nichts-tun.png')
-
-
-def wiese(ordner, W=1920, H=1080):
-    zufall = np.random.default_rng(3)
-
-    def rauschen(g):
-        a = zufall.random((H // g + 3, W // g + 3)).astype('float32')
-        return np.asarray(Image.fromarray(a).resize((W + 2 * g, H + 2 * g), MITTEL))[g:g + H, g:g + W]
-
-    n = sum(rauschen(g) * v for g, v in ((330, 0.5), (150, 0.3), (60, 0.2)))
-    b = rauschen(120)[..., None]
-    farbe = (1 - b) * np.array([0.23, 0.42, 0.36]) + b * np.array([0.29, 0.52, 0.42])
-    weg = np.clip((n - 0.54) / 0.012, 0, 1)[..., None]
-    farbe = farbe * (1 - weg) + np.array([0.50, 0.44, 0.40]) * weg
-    farbe *= 1 - 0.25 * np.exp(-((n - 0.545) / 0.008) ** 2)[..., None]
-    farbe *= 0.72 + 0.4 * np.arange(H)[:, None, None] / H
-    o = Image.fromarray((np.clip(farbe, 0, 1) * 255).astype('uint8')).convert('RGBA')
-    d = ImageDraw.Draw(o)
-    for _ in range(260):
-        x, y = int(zufall.integers(0, W)), int(zufall.integers(0, H))
-        if n[y, x] < 0.53:
-            for e in (-1, 0, 1):
-                d.line((x + e * 4, y, x + e * 7, y - 11), fill=(26, 44, 40, 255), width=3)
-    dinge = [('baum-1', 90, 430, 1.7), ('baum-2', 1800, 400, 1.8), ('baum-1', 1560, 250, 1.2), ('baum-2', 330, 230, 1.2), ('grab-1', 250, 640, 1.4), ('grab-2', 390, 560, 1.3),
-             ('grab-1', 1500, 590, 1.4), ('grab-2', 1650, 700, 1.5), ('zaun', 1330, 330, 1.1), ('zaun', 1180, 330, 1.1), ('zaun', 560, 330, 1.1), ('stein', 1780, 900, 1.5),
-             ('stein', 150, 930, 1.5), ('busch', 460, 900, 1.7), ('busch', 1420, 950, 1.7), ('knochen', 1210, 900, 1.2), ('knochen', 600, 730, 1), ('busch', 1720, 520, 1.3)]
-    for name, x, y, s in sorted(dinge, key=lambda q: q[2]):
-        im = Image.open(ordner / f'{name}.png').convert('RGBA')
-        im = im.resize((int(im.width * s), int(im.height * s)), MITTEL)
-        o.alpha_composite(im, (max(0, int(x - im.width / 2)), max(0, y - im.height)))
-    return o.convert('RGB')
+    # Die Landschaft fotografiert das Spiel selbst. Ausgeführt wird dafür nur, was ohnehin im Spiel steckt, dazu wiese.gd.
+    foto = Path(tempfile.mkdtemp()) / 'wiese.png'
+    subprocess.run(['xvfb-run', '-a', '-s', '-screen 0 1920x1080x24', 'godot', '--path', spiel, '--audio-driver', 'Dummy', '--resolution', '1920x1080', '--fixed-fps', '30',
+                    '--script', HIER / 'wiese.gd', '--', 'auto=klug', 'seed=7', 'lang=de', 'akt=0,1', 'film=0', 'zufall=1', f'ziel={foto}'], check=True)
+    wiese = Image.open(foto).convert('RGBA')
+    blatt = Image.open(stil / 'kulissen/friedhof.png').convert('RGBA')
+    lage = (spiel / 'scripts/kulissen_teile.gd').read_text()
+    lage = lage[lage.index('"friedhof": {'):]
+    for name, x, y, q in BAUTEN:
+        l, u, b, h, _, unten = [int(v) for v in re.search(rf'"{name}": \[([^\]]*)', lage)[1].split(',')]
+        im = blatt.crop((l, u, l + b, u + h)).resize((int(b * q), int(h * q)), FEIN)
+        wiese.alpha_composite(im, (int(x - im.width / 2), int(y + unten * q - im.height)))
+    wiese.convert('RGB').save(ziel / 'wiese.webp', quality=80)
 
 
 # --- End my suffering --------------------------------------------------------------------------------------------------
-# Name im Atlas, Füße x und y, Größe, gespiegelt
-WALD = [('tanne2', 90, 440, .8, 0), ('baum1', 300, 455, .8, 1), ('tanne0', 560, 430, .75, 0), ('baum3', 760, 450, .75, 0), ('tanne1', 930, 425, .8, 1), ('baum0', 1190, 455, .75, 0),
-        ('tanne2', 1420, 430, .8, 1), ('baum1', 1640, 455, .85, 0), ('tanne0', 1850, 440, .85, 1), ('baum2', 40, 700, 1.05, 1), ('baum0', 1890, 690, 1.02, 0), ('zaun0', 860, 560, 1, 0),
-        ('zaun1', 1010, 565, 1, 0), ('grab0', 330, 590, 1, 0), ('grab1', 445, 620, 1.05, 0), ('grab2', 560, 585, 1, 1), ('stein0', 640, 740, 1.1, 0), ('feuerstelle', 1200, 800, 1.25, 0),
-        ('karren', 1330, 640, 1.35, 0), ('gras0', 300, 820, 1.3, 0), ('gras2', 930, 850, 1.2, 0), ('farn0', 1690, 850, 1.3, 0), ('pilze0', 1010, 960, 1.1, 0), ('farn1', 480, 960, 1.4, 0),
-        ('strauch0', 1830, 1010, 1.7, 1), ('strauch1', 70, 1010, 1.7, 0), ('gras1', 1480, 980, 1.5, 0), ('stein1', 700, 930, 1.3, 0), ('riese_r0', 790, 690, 1.15, 0),
-        ('scheuche_r0', 1010, 590, 1.05, 1), ('ratte1_r0', 560, 850, 1.25, 0), ('gloeckner_r0', 1740, 760, 1.25, 1), ('kroete_r0', 860, 1010, 1.35, 0), ('ratte2_r0', 1600, 990, 1.2, 1),
-        ('wolf_r0', 250, 730, 1.15, 0), ('priesterin_r0', 1045, 800, 1.2, 0), ('egel_r0', 1290, 960, 1.15, 1)]
-# Augenpaare im Dunkeln: Ort, Abstand, Farbe
-AUGEN = [[800, 505, 13, '#ffd45a'], [998, 478, 9, '#ff7a3a'], [575, 760, 9, '#ff5a4a'], [1690, 610, 14, '#ffd45a'], [905, 915, 24, '#8dffb0'],
-         [335, 668, 8, '#ffd45a'], [180, 330, 12, '#ff5a4a'], [1570, 898, 9, '#ff5a4a'], [1505, 300, 10, '#8dffb0'], [640, 300, 8, '#ffd45a']]
-# Wer im Einstieg durchläuft, und ob er im Spiel nach rechts schaut
-GESTALTEN = [('wolf', True), ('ratte1', False), ('irrlicht', True), ('moorkroete', False), ('priesterin', True), ('knecht', True)]
+# Wer im Einstieg durchläuft. Im Spiel schauen alle nach links.
+GESTALTEN = ['lebmann', 'musikanten', 'riese', 'wachhund', 'gummi', 'nussknacker']
+# Die Bosse im Titelbild: Augen, Umkreis und Farbe ihres Scheins. Nur bei einem neuen Titelbild anpassen.
+BOSSE = [[1035, 262, 190, '255,205,70'], [1335, 190, 260, '190,225,255'], [1610, 215, 200, '255,60,80'], [1778, 330, 140, '80,255,150']]
 
 
 def suffering(spiel):
-    import licht
-    licht.lade_spiel(spiel)
-    ziel = ASSETS / 'suffering'
-    dunkel, hell = licht.bau(WALD)
-    for name, m in (('dunkel', np.clip(dunkel * 1.12, 0, 1)), ('hell', hell)):
-        Image.fromarray((m * 255).astype('uint8')).save(ziel / f'{name}.webp', quality=72)
-    schreibe('suffering/szene.json', {'groesse': [1920, 1080], 'boden': 790, 'feuer': [1212, 775], 'held': [1465, 860], 'augen': AUGEN})
+    """Das Titelbild des Spiels in drei Ebenen, wie dort zerlegt (tools/art/titel/ebenen.py), und die Gegner aus gegner.json."""
+    bilder, ziel = spiel / 'assets', ASSETS / 'suffering'
+    ganz = Image.open(bilder / 'p_titelbild.webp').convert('RGB')
+    vorn, bosse, _ = Image.open(bilder / 'titel_m.webp').convert('RGB').split()
+    weg = vorn.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4))
+    Image.composite(Image.open(bilder / 'titel_h.webp').convert('RGB').resize(ganz.size, MITTEL), ganz, weg).save(ziel / 'hinten.webp', quality=78)
+    for name, maske in (('bosse', bosse), ('vorn', vorn)):
+        o = ganz.convert('RGBA')
+        o.putalpha(maske)
+        o.save(ziel / f'{name}.webp', quality=80)
+    schreibe('suffering/szene.json', {'groesse': ganz.size, 'krone': [1139, 500], 'mitte': 1240, 'boden': 900, 'bosse': BOSSE})
 
-    b, h, unten = 190, 170, 12
-    warm = np.array([1.12, 0.98, 0.80])
-    o = Image.new('RGBA', (b * 4, h * len(GESTALTEN)))
-    for r, (name, _) in enumerate(GESTALTEN):
-        for i, bild in enumerate(('r0', 'r2', 'r4', 'r7')):
-            _, li, umriss, (ax, ay) = licht.sprite(f'{name}_{bild}')
-            f = Image.fromarray((np.dstack([np.clip(li * warm, 0, 1), umriss]) * 255).astype('uint8'), 'RGBA')
-            q = min(1, (h - unten - 2) / ay, (b - 6) / f.width)
-            f = f.resize((int(f.width * q), int(f.height * q)), FEIN)
-            o.paste(f, (int(max(0, min(b - f.width, b / 2 - ax * q)) + i * b), int(h - unten - ay * q) + r * h))
-    o.save(ziel / 'figuren.webp', quality=80)
-    schreibe('suffering/figuren.json', {'zelle': [b, h], 'fuss': h - unten, 'bilder': 4, 'arten': [{'name': n, 'rechts': s} for n, s in GESTALTEN]})
-
-    roh = ziel / 'held.png'
-    subprocess.run(['node', str(HIER / 'held.mjs'), str(spiel), str(roh)], check=True)
-    held = Image.open(roh).convert('RGBA')
-    held.save(ziel / 'held.webp', quality=82)
-    roh.unlink()
-    schreibe('suffering/held.json', {'zelle': [480, 480], 'fuss': [272, 456], 'bilder': 16, 'spalten': 4})
-    eins = held.crop((0, 0, 480, 480))
-    eins = eins.crop(eins.getbbox())
-    eins.thumbnail((400, 300), FEIN)
-    eins.save(ASSETS / 'home/suffering.png')
+    gegner = json.load(open(bilder / 'gegner.json'))
+    b, h, unten, zahl = 200, 262, 10, 8
+    o = Image.new('RGBA', (b * zahl, h * len(GESTALTEN)))
+    for r, name in enumerate(GESTALTEN):
+        blatt = Image.open(bilder / f'geg_{name}_c.webp').convert('RGBA')
+        g = gegner[name]
+        q = 0.64 / g['a']
+        for i, (x, y, fb, fh, ax, ay) in enumerate(verteilt([v for k, v in g['f'].items() if re.fullmatch(r'g\d+', k)], zahl)):
+            f = blatt.crop((x, y, x + fb, y + fh)).resize((int(fb * q), int(fh * q)), FEIN)
+            hell = np.asarray(f).astype('float32')
+            hell[..., :3] = np.clip(hell[..., :3] * [1.45, 1.32, 1.2], 0, 255)
+            zelle = Image.new('RGBA', (b, h))
+            zelle.paste(Image.fromarray(hell.astype('uint8')), (int(b / 2 - ax * q), int(h - unten - ay * q)))
+            o.paste(zelle, (i * b, r * h))
+    o.save(ziel / 'figuren.webp', quality=82)
+    schreibe('suffering/figuren.json', {'zelle': [b, h], 'fuss': h - unten, 'bilder': zahl, 'arten': len(GESTALTEN)})
+    held = Image.open(bilder / 'p_heldkarte.webp').convert('RGBA')
+    held.thumbnail((400, 300), FEIN)
+    held.save(ASSETS / 'home/suffering.png')
 
 
 if __name__ == '__main__':

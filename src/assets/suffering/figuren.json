@@ -1,34 +1,9 @@
 {
  "zelle": [
-  190,
-  170
+  200,
+  262
  ],
- "fuss": 158,
- "bilder": 4,
- "arten": [
-  {
-   "name": "wolf",
-   "rechts": true
-  },
-  {
-   "name": "ratte1",
-   "rechts": false
-  },
-  {
-   "name": "irrlicht",
-   "rechts": true
-  },
-  {
-   "name": "moorkroete",
-   "rechts": false
-  },
-  {
-   "name": "priesterin",
-   "rechts": true
-  },
-  {
-   "name": "knecht",
-   "rechts": true
-  }
- ]
+ "fuss": 252,
+ "bilder": 8,
+ "arten": 6
 }

@@ -12,12 +12,11 @@ import sandBild from './assets/ameisen/sand.jpg';
 import wieseBild from './assets/nichts-tun/wiese.webp';
 import dienerBild from './assets/nichts-tun/diener.webp';
 import dienerBogen from './assets/nichts-tun/diener.json';
-import dunkelBild from './assets/suffering/dunkel.webp';
-import hellBild from './assets/suffering/hell.webp';
+import bosseBild from './assets/suffering/bosse.webp';
+import hintenBild from './assets/suffering/hinten.webp';
+import vornBild from './assets/suffering/vorn.webp';
 import figurenBild from './assets/suffering/figuren.webp';
 import figurenBogen from './assets/suffering/figuren.json';
-import heldBild from './assets/suffering/held.webp';
-import heldBogen from './assets/suffering/held.json';
 import szene from './assets/suffering/szene.json';
 import { ameise } from './teile/ameise';
 import { da, lade } from './teile/bilder';
@@ -57,17 +56,15 @@ const spiegel = (g: G, x: number, y: number, links: boolean, f: () => void) => {
 
 const ZETTEL = ['Zahnarzt', 'Miete', 'Müll raus', 'Geschenk', 'Steuer', 'Wäsche', 'Oma anrufen', 'Rezept', 'Paket', 'Blumen'];
 
-/** Der Ausschnitt des Waldes mit Feuer und Held in der Mitte. */
-const waldLage = (w: number, h: number, boden: number) => {
+/** Der Ausschnitt des Titelbilds mit dem Helden in der Mitte, der Fels liegt auf dem Weg. */
+const felsLage = (w: number, h: number, boden: number) => {
   const [b, hh] = szene.groesse;
-  // Ringsum bleibt etwas Rand, damit nie ein Streifen offen steht.
-  const s = Math.max(w / (b * 0.94), h / (hh * 0.93), boden / (szene.boden - 30), (h - boden) / (hh - szene.boden));
-  const x = w / 2 - (szene.feuer[0] * 0.35 + szene.held[0] * 0.65) * s;
-  return { s, x: Math.min(0, Math.max(w - b * s, x)), y: boden - szene.boden * s };
+  const s = Math.max(w / (b * 0.62), boden / szene.boden, (h - boden) / (hh - szene.boden));
+  return { s, x: Math.min(0, Math.max(w - b * s, w / 2 - szene.mitte * s)), y: boden - szene.boden * s };
 };
 
 export function baue(): Record<string, Welt> {
-  const [nemo, leute, dorf, bloecke, sand, wiese, diener, dunkel, hell, wald, held] = [fisch, krumel, welt, block, sandBild, wieseBild, dienerBild, dunkelBild, hellBild, figurenBild, heldBild].map(bild);
+  const [nemo, leute, dorf, bloecke, sand, wiese, diener, hinten, bosse, vorn, gestalten] = [fisch, krumel, welt, block, sandBild, wieseBild, dienerBild, hintenBild, bosseBild, vornBild, figurenBild].map(bild);
   return {
     // Riff voller Zettel: Was anfällt, steigt auf, wird abgehakt und zerplatzt.
     nemo: {
@@ -312,70 +309,42 @@ export function baue(): Record<string, Welt> {
         if (!da(diener)) return;
         const { zelle: [b, h], fuss, laufen, arten } = dienerBogen;
         const s = (m / h) * 1.5;
-        spiegel(g, x, y, links, () => g.drawImage(diener, (Math.floor(t * 11 + i) % laufen) * b, ((i * 5 + 4) % arten) * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
+        spiegel(g, x, y, links, () => g.drawImage(diener, (Math.floor(t * 11 + i) % laufen) * b, ((i * 5 + 5) % arten) * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
       },
     },
-    // Schwarzer Stich, Farbe nur dort, wo jemand mit Licht geht
+    // Das Titelbild des Spiels: Oben warten die Bosse, unten brennt die Krone.
     suffering: {
       grund(g, w, h, boden) {
-        if (!da(dunkel)) return;
-        const { s, x, y } = waldLage(w, h, boden);
+        if (![hinten, bosse, vorn].every(da)) return;
+        const { s, x, y } = felsLage(w, h, boden);
         const [b, hh] = szene.groesse;
-        g.drawImage(dunkel, x, y, b * s, hh * s);
-        if (!da(hell)) return;
-        // Feuer und Axt leuchten einen Teil des Waldes farbig aus.
-        const c = document.createElement('canvas');
-        const d = g.getTransform().a;
-        c.width = w * d;
-        c.height = h * d;
-        const l = c.getContext('2d')!;
-        l.scale(d, d);
-        l.fillStyle = '#000';
-        l.fillRect(0, 0, w, h);
-        l.globalCompositeOperation = 'lighter';
-        for (const [px, py, r, farbe] of [[...szene.feuer, 430, '255,150,72'], [szene.held[0], szene.held[1] - 130, 320, '150,105,255']] as [number, number, number, string][]) {
-          const v = l.createRadialGradient(x + px * s, y + py * s, 0, x + px * s, y + py * s, r * s);
-          v.addColorStop(0, `rgba(${farbe},1)`);
-          v.addColorStop(1, `rgba(${farbe},0)`);
-          l.fillStyle = v;
-          l.fillRect(0, 0, w, h);
-        }
-        l.globalCompositeOperation = 'multiply';
-        l.drawImage(hell, x, y, b * s, hh * s);
-        g.globalCompositeOperation = 'lighter';
-        g.drawImage(c, 0, 0, w, h);
-        g.globalCompositeOperation = 'source-over';
+        for (const e of [hinten, bosse, vorn]) g.drawImage(e, x, y, b * s, hh * s);
       },
       leben(g, w, h, boden, t) {
-        const { s, x, y } = waldLage(w, h, boden);
-        const [fx, fy] = [x + szene.feuer[0] * s, y + szene.feuer[1] * s];
-        for (let i = 0; i < 7; i++) {
-          const l = (t * (0.8 + (i % 3) * 0.2) + i * 0.13) % 1;
-          g.globalAlpha = 1 - l * 0.8;
-          g.fillStyle = l < 0.25 ? '#ffe9a0' : l < 0.55 ? '#ffb03a' : '#e8521c';
-          g.beginPath();
-          g.ellipse(fx + Math.sin(i * 2.4) * 24 * s * (1 - l), fy - l * 95 * s, (20 * (1 - l) + 2) * s, (34 * (1 - l) + 3) * s, 0, 0, 7);
-          g.fill();
+        const { s, x, y } = felsLage(w, h, boden);
+        const fleck = (px: number, py: number, r: number, farbe: string, a: number) => {
+          const [mx, my] = [x + px * s, y + py * s];
+          const v = g.createRadialGradient(mx, my, 0, mx, my, r * s);
+          v.addColorStop(0, `rgba(${farbe},${a})`);
+          v.addColorStop(1, `rgba(${farbe},0)`);
+          g.fillStyle = v;
+          g.fillRect(mx - r * s, my - r * s, 2 * r * s, 2 * r * s);
+        };
+        g.globalCompositeOperation = 'lighter';
+        (szene.bosse as [number, number, number, string][]).forEach(([px, py, r, farbe], i) => fleck(px, py, r, farbe, 0.2 + 0.14 * Math.sin(t * 1.3 + i * 1.7)));
+        const [kx, ky] = szene.krone;
+        fleck(kx, ky, 150 + Math.sin(t * 11) * 7, '255,160,70', 0.45);
+        for (let i = 0; i < 16; i++) {
+          const l = (t * (0.12 + (i % 5) * 0.03) + i * 0.173) % 1;
+          fleck(kx + Math.sin(i * 9) * 24 + Math.sin(l * 5 + i) * 30, ky - 12 - l * 420, 9, '255,190,100', 1 - l);
         }
-        g.globalAlpha = 1;
-        if (!da(held)) return;
-        const { zelle: [b, hh], fuss, bilder, spalten } = heldBogen;
-        const takt = t % 5;
-        const n = takt > 3.2 ? Math.min(bilder - 1, Math.floor(((takt - 3.2) / 1.8) * bilder)) : 0;
-        g.drawImage(held, (n % spalten) * b, Math.floor(n / spalten) * hh, b, hh, x + (szene.held[0] - fuss[0]) * s, y + (szene.held[1] - fuss[1]) * s, b * s, hh * s);
+        g.globalCompositeOperation = 'source-over';
       },
       figur(g, i, x, y, m, t, links) {
-        if (!da(wald) || !da(hell)) return;
+        if (!da(gestalten)) return;
         const { zelle: [b, h], fuss, bilder, arten } = figurenBogen;
-        const s = (m / h) * 1.25;
-        const licht = g.createRadialGradient(x, y - m * 0.4, 0, x, y - m * 0.4, m * 1.5);
-        licht.addColorStop(0, 'rgba(255,150,60,.42)');
-        licht.addColorStop(1, 'rgba(255,120,40,0)');
-        g.fillStyle = licht;
-        g.fillRect(x - m * 1.5, y - m * 1.9, m * 3, m * 3);
-        const art = i % arten.length;
-        spiegel(g, x, y - Math.abs(Math.sin(t * 7 + i)) * m * 0.12, links === arten[art].rechts, () =>
-          g.drawImage(wald, (Math.floor(t * 6 + i) % bilder) * b, art * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
+        const s = (m / h) * 1.35;
+        spiegel(g, x, y, !links, () => g.drawImage(gestalten, (Math.floor(t * 9 + i) % bilder) * b, (i % arten) * h, b, h, (-b / 2) * s, -fuss * s, b * s, h * s));
       },
     },
   };

@@ -1,8 +1,10 @@
 {
  "zelle": [
-  273,
-  253
+  400,
+  480
  ],
- "bilder": 8,
- "stufen": 4
+ "bilder": 6,
+ "stufen": 4,
+ "mund": 105,
+ "fuss": 456
 }

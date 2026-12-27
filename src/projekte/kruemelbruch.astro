@@ -348,7 +348,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
     if (!da(figuren)) return;
     lauf += dt;
     const s = Math.max(w / BILD[0], h / BILD[1]); // wie `background-size: cover`
-    const links = (w - BILD[0] * s) * (w <= 700 ? 0.38 : 0.5);
+    const links = (w - BILD[0] * s) * (w <= 700 ? 0.77 : 0.5);
     g.imageSmoothingEnabled = false;
     LICHT.forEach(([x, y], i) => {
       const r = (78 + 10 * Math.sin(lauf * 7 + i * 2) + 8 * Math.sin(lauf * 11.3 + i)) * s;
@@ -439,7 +439,7 @@ import krumel from '../assets/kruemelbruch/krumel.png';
   @media (min-width: 701px) { #kruemelbruch .leiste a { font: 0.9375rem 'Silkscreen', monospace; } }
   @media (max-width: 700px) {
     #kruemelbruch .leiste a[aria-current] { margin: 4px 0; }
-    #kruemelbruch .welt { background-position: 38% 0; }
+    #kruemelbruch .welt { background-position: 77% 0; }
     #kruemelbruch .welt::after { background: rgba(8, 4, 16, 0.58); }
   }
 </style>
