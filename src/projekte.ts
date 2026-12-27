@@ -57,6 +57,26 @@ export const projekte: Projekt[] = [
     ],
   },
   {
+    id: 'suffering',
+    typ: 'voll',
+    name: 'End My Suffering',
+    kurz: 'Suffering',
+    art: 'Spiel',
+    satz: 'Vier von ihnen warten schon auf dich.',
+    // Zeigt immer auf die neueste Fassung.
+    links: [{ text: 'Für Windows laden', href: 'https://github.com/SGNemo/end-my-suffering/releases/latest/download/End-My-Suffering.exe' }],
+  },
+  {
+    id: 'reaktor',
+    typ: 'voll',
+    name: 'Reaktor',
+    kurz: 'Reaktor',
+    art: 'Spiel',
+    satz: 'Die ganze Stadt ist dunkel. Noch.',
+    // Der Spielstand hängt an der Adresse.
+    links: [{ text: 'Spiel starten', href: 'https://sgnemo.github.io/reaktor/', neuerTab: true }],
+  },
+  {
     id: 'ameisen',
     typ: 'teaser',
     name: 'Ameisensimulator',
@@ -69,20 +89,6 @@ export const projekte: Projekt[] = [
     name: 'Brew Another Day',
     kurz: 'Brew',
     satz: '„Ich warte. Aber nicht umrühren!“',
-  },
-  {
-    id: 'suffering',
-    typ: 'teaser',
-    name: 'End My Suffering',
-    kurz: 'Suffering',
-    satz: 'Vier von ihnen warten schon auf dich.',
-  },
-  {
-    id: 'reaktor',
-    typ: 'teaser',
-    name: 'Reaktor',
-    kurz: 'Reaktor',
-    satz: 'Die ganze Stadt ist dunkel. Noch.',
   },
   {
     id: 'kiosk',
